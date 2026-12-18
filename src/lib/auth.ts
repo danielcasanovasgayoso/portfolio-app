@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { UnauthorizedError } from "@/lib/errors";
 
 export type AuthUser = {
   id: string;
@@ -76,7 +77,7 @@ export async function getUserId(): Promise<string> {
   const user = await getCurrentUser();
 
   if (!user) {
-    throw new Error("Unauthorized: User not authenticated");
+    throw new UnauthorizedError();
   }
 
   return user.id;

@@ -1,6 +1,5 @@
 import { LoginForm } from "@/components/auth/LoginForm";
 import { GoogleButton } from "@/components/auth/GoogleButton";
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
 interface LoginPageProps {
@@ -35,16 +34,6 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       </div>
 
       <GoogleButton next={nextPath} />
-
-      <p className="text-center text-sm text-muted-foreground">
-        {t("noAccount")}{" "}
-        <Link
-          href="/register"
-          className="font-medium text-primary hover:underline"
-        >
-          {t("signUp")}
-        </Link>
-      </p>
     </div>
   );
 }

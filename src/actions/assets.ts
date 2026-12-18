@@ -1,5 +1,6 @@
 "use server";
 
+import { clientErrorMessage } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { scopedDb } from "@/lib/scoped-db";
@@ -8,6 +9,7 @@ import type { AssetClass } from "@prisma/client";
 import { getUserId } from "@/lib/auth";
 import { refreshAssetPrice } from "@/services/price.service";
 import { consumeRateLimit, RateLimitError } from "@/lib/rate-limit";
+import { AssetClassEnum } from "@/lib/validators";
 
 /**
  * Update a single asset's class (e.g. reclassify a STOCK as an ETF)
@@ -16,6 +18,10 @@ export async function updateAssetCategory(
   assetId: string,
   category: AssetClass
 ): Promise<ActionResult<void>> {
+  if (!AssetClassEnum.safeParse(category).success) {
+    return { success: false, error: "Invalid asset class", code: "VALIDATION_ERROR" };
+  }
+
   try {
     const userId = await getUserId();
 
@@ -39,7 +45,7 @@ export async function updateAssetCategory(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to update asset category",
+      error: clientErrorMessage(error, "Failed to update asset category"),
     };
   }
 }
@@ -89,7 +95,7 @@ export async function refreshSingleAssetPrice(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to refresh asset price",
+      error: clientErrorMessage(error, "Failed to refresh asset price"),
     };
   }
 }

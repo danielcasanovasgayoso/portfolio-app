@@ -1,5 +1,5 @@
 // Bump this on each deploy to clear stale caches
-const CACHE_VERSION = "2026-12-19a";
+const CACHE_VERSION = "2026-12-19b";
 // Content-hashed Next.js assets: no user data.
 const STATIC_CACHE = `portfolio-static-${CACHE_VERSION}`;
 // App shell needed offline (offline page, manifest, icon): no user data.
@@ -12,6 +12,7 @@ const CURRENT_CACHES = [STATIC_CACHE, SHELL_CACHE, APP_CACHE];
 
 const PRECACHE_URLS = [
   "/offline.html",
+  "/offline.js",
   "/manifest.json",
   "/icons/icon-192x192-v4.png",
 ];

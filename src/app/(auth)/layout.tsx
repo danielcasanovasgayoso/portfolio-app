@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Authentication | Portfolio",
-  description: "Sign in or create an account",
+  description: "Sign in",
 };
 
 export default function AuthLayout({

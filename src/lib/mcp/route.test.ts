@@ -193,6 +193,19 @@ describe("/api/mcp tools", () => {
     expect(JSON.parse(text)).toEqual({ id: "m1", deletedBy: "user-a" });
   });
 
+  it("hides internal error details from the client", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(getWalletSummary).mockRejectedValue(
+      new Error('Invalid `prisma.cashMovement.findMany()` invocation: column "userId" does not exist')
+    );
+
+    const result = await callTool("get_wallet", {});
+
+    expect(result).toEqual({ isError: true, text: "get_wallet failed because of an internal error." });
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
+  });
+
   it("returns failed actions and invalid input as tool errors", async () => {
     expect(await callTool("delete_cash_movement", { id: "missing" })).toEqual({
       isError: true,

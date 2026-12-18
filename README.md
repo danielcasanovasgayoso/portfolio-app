@@ -103,7 +103,7 @@ Three isolated data domains that never share entities or reference each other; t
 src/
 ├── actions/        # Server Actions per domain (wallet, transactions, real-estate, ...)
 ├── app/            # App Router pages and layouts
-│   ├── (auth)/     # Login/register (public)
+│   ├── (auth)/     # Login and OAuth consent (public)
 │   ├── (main)/     # Tabs: / (dashboard), /wallet, /investments, /real-estate, /settings
 │   └── api/        # REST endpoints (OAuth callbacks, cron, prices, MCP)
 ├── components/     # React components (shadcn/ui based), grouped per domain

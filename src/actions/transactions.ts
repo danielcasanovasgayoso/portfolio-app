@@ -1,5 +1,6 @@
 "use server";
 
+import { clientErrorMessage } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { Decimal } from "@prisma/client/runtime/client";
@@ -214,10 +215,11 @@ export async function createTransaction(
     return { success: true, data: serializeTransaction(transaction) };
   } catch (error) {
     console.error("Failed to create transaction:", error);
-    if (error instanceof Error) {
-      return { success: false, error: error.message, code: "OPERATION_FAILED" };
-    }
-    return { success: false, error: "Failed to create transaction", code: "OPERATION_FAILED" };
+    return {
+      success: false,
+      error: clientErrorMessage(error, "Failed to create transaction"),
+      code: "OPERATION_FAILED",
+    };
   }
 }
 
@@ -299,10 +301,11 @@ export async function updateTransaction(
     return { success: true, data: serializeTransaction(transaction) };
   } catch (error) {
     console.error("Failed to update transaction:", error);
-    if (error instanceof Error) {
-      return { success: false, error: error.message, code: "OPERATION_FAILED" };
-    }
-    return { success: false, error: "Failed to update transaction", code: "OPERATION_FAILED" };
+    return {
+      success: false,
+      error: clientErrorMessage(error, "Failed to update transaction"),
+      code: "OPERATION_FAILED",
+    };
   }
 }
 
@@ -337,10 +340,11 @@ export async function deleteTransaction(
     return { success: true, data: { id } };
   } catch (error) {
     console.error("Failed to delete transaction:", error);
-    if (error instanceof Error) {
-      return { success: false, error: error.message, code: "OPERATION_FAILED" };
-    }
-    return { success: false, error: "Failed to delete transaction", code: "OPERATION_FAILED" };
+    return {
+      success: false,
+      error: clientErrorMessage(error, "Failed to delete transaction"),
+      code: "OPERATION_FAILED",
+    };
   }
 }
 

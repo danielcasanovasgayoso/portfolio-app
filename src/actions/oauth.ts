@@ -77,7 +77,8 @@ export async function revokeOAuthGrant(
   const supabase = await createClient();
   const { error } = await supabase.auth.oauth.revokeGrant({ clientId });
   if (error) {
-    return { success: false, error: error.message, code: "OPERATION_FAILED" };
+    console.error("[oauth] Failed to revoke grant:", error.message);
+    return { success: false, error: "Failed to revoke access", code: "OPERATION_FAILED" };
   }
   revalidatePath("/settings");
   return { success: true, data: { clientId } };

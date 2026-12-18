@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { refreshAllPrices } from "@/services/price.service";
 import { db } from "@/lib/db";
+import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 
 /**
  * Vercel Cron Job endpoint for updating prices
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
 
   // Fail closed: if CRON_SECRET is not configured, deny all requests
   // to prevent the endpoint from being publicly accessible.
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+  if (!isAuthorizedCronRequest(authHeader, cronSecret)) {
     return NextResponse.json(
       { error: "Unauthorized" },
       { status: 401 }

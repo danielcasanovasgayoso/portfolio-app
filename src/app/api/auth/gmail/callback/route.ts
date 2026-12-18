@@ -4,6 +4,7 @@ import { getTokensFromCode, GMAIL_OAUTH_STATE_COOKIE } from "@/lib/gmail";
 import { db } from "@/lib/db";
 import { getUserId } from "@/lib/auth";
 import { encryptIfConfigured } from "@/lib/crypto";
+import { UnauthorizedError } from "@/lib/errors";
 
 /**
  * GET /api/auth/gmail/callback
@@ -94,7 +95,7 @@ export async function GET(request: NextRequest) {
     return successResponse;
   } catch (error) {
     // Check if it's an auth error
-    if (error instanceof Error && error.message === "Not authenticated") {
+    if (error instanceof UnauthorizedError) {
       return NextResponse.redirect(new URL("/login", request.url));
     }
 

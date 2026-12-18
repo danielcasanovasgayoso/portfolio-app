@@ -16,6 +16,6 @@ export const config = {
      * - the MCP endpoint and OAuth discovery documents, which authenticate
      *   with bearer tokens instead of the session cookie
      */
-    "/((?!_next/static|_next/image|favicon.ico|icons|images|manifest.json|sw\\.js|offline\\.html|api/mcp|\\.well-known/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icons|images|manifest.json|sw\\.js|offline\\.html|offline\\.js|api/mcp|\\.well-known/).*)",
   ],
 };

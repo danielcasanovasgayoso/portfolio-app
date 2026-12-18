@@ -6,10 +6,10 @@ import { testApiKey } from "@/lib/eodhd";
 import { revalidatePath } from "next/cache";
 import { getUserId } from "@/lib/auth";
 import { setUserLocale } from "@/i18n/locale";
-import type { Locale } from "@/i18n/config";
+import { isLocale, type Locale } from "@/i18n/config";
 import { z } from "zod";
 import { encryptIfConfigured, decryptIfEncrypted } from "@/lib/crypto";
-import type { ErrorCode } from "@/lib/errors";
+import { clientErrorMessage, type ErrorCode } from "@/lib/errors";
 import { encryptPlaintextSecrets } from "@/services/settings.service";
 import { consumeRateLimit, RateLimitError } from "@/lib/rate-limit";
 
@@ -97,7 +97,7 @@ export async function updateApiKey(
     console.error("Failed to update API key:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to update API key",
+      error: clientErrorMessage(error, "Failed to update API key"),
     };
   }
 }
@@ -120,14 +120,21 @@ export async function removeApiKey(): Promise<{
     console.error("Failed to remove API key:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to remove API key",
+      error: clientErrorMessage(error, "Failed to remove API key"),
     };
   }
 }
 
+const ThemeSchema = z.enum(["light", "dark", "system"]);
+
 export async function updateTheme(
   theme: "light" | "dark" | "system"
 ): Promise<{ success: boolean; error?: string; code?: ErrorCode }> {
+  // Server actions accept any value from the client; the type is not a check.
+  if (!ThemeSchema.safeParse(theme).success) {
+    return { success: false, error: "Invalid theme", code: "VALIDATION_ERROR" };
+  }
+
   try {
     const userId = await getUserId();
 
@@ -143,7 +150,7 @@ export async function updateTheme(
     console.error("Failed to update theme:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to update theme",
+      error: clientErrorMessage(error, "Failed to update theme"),
     };
   }
 }
@@ -151,6 +158,10 @@ export async function updateTheme(
 export async function updateLocale(
   locale: Locale
 ): Promise<{ success: boolean; error?: string; code?: ErrorCode }> {
+  if (!isLocale(locale)) {
+    return { success: false, error: "Invalid locale", code: "VALIDATION_ERROR" };
+  }
+
   try {
     await setUserLocale(locale);
     revalidatePath("/summary");
@@ -159,7 +170,7 @@ export async function updateLocale(
     console.error("Failed to update locale:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to update locale",
+      error: clientErrorMessage(error, "Failed to update locale"),
     };
   }
 }
@@ -198,7 +209,7 @@ export async function updateBenchmark(
     console.error("Failed to update benchmark:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to update benchmark",
+      error: clientErrorMessage(error, "Failed to update benchmark"),
     };
   }
 }
@@ -243,7 +254,7 @@ export async function updatePriceSettings(
     console.error("Failed to update price settings:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to update settings",
+      error: clientErrorMessage(error, "Failed to update settings"),
     };
   }
 }
@@ -307,7 +318,7 @@ export async function resetDatabase(): Promise<{
     console.error("Failed to reset database:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to reset database",
+      error: clientErrorMessage(error, "Failed to reset database"),
       code: "OPERATION_FAILED",
     };
   }
@@ -429,7 +440,7 @@ export async function exportPortfolioData(): Promise<{
     console.error("Failed to export data:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to export data",
+      error: clientErrorMessage(error, "Failed to export data"),
       code: "OPERATION_FAILED",
     };
   }
@@ -864,7 +875,7 @@ export async function importPortfolioData(jsonData: string): Promise<{
     console.error("Failed to import data:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to import data",
+      error: clientErrorMessage(error, "Failed to import data"),
     };
   }
 }
