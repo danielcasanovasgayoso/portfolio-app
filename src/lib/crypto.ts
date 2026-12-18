@@ -101,3 +101,12 @@ export function decryptIfEncrypted(value: string): string {
   if (value.startsWith("plain:")) return value.slice(6);
   return decrypt(value);
 }
+
+/**
+ * True for a value stored in plaintext ("plain:" prefix) that can now be
+ * encrypted because ENCRYPTION_KEY is configured. Callers re-encrypt such
+ * values in place so plaintext secrets do not linger in the database.
+ */
+export function isUpgradablePlaintext(value: string | null | undefined): value is string {
+  return !!value && value.startsWith("plain:") && !!process.env.ENCRYPTION_KEY;
+}

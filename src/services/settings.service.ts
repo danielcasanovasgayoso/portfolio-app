@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { db } from "@/lib/db";
 import { PRICE_CACHE } from "@/lib/constants";
-import { decryptIfEncrypted } from "@/lib/crypto";
+import { decryptIfEncrypted, encrypt, isUpgradablePlaintext } from "@/lib/crypto";
 
 // The Settings table is keyed by a `@unique userId`, so every operation here is
 // already scoped to a single tenant by its unique selector. It therefore stays
@@ -63,6 +63,7 @@ export const getSettings = cache(async (userId: string): Promise<AppSettings> =>
   const dbSettings = await db.settings.findUnique({
     where: { userId },
   });
+  if (dbSettings) await encryptPlaintextSecrets(userId, dbSettings);
 
   return {
     ...DEFAULT_SETTINGS,
@@ -103,6 +104,7 @@ export async function getGmailSettings(userId: string): Promise<{
       lastGmailImport: true,
     },
   });
+  if (dbSettings) await encryptPlaintextSecrets(userId, dbSettings);
 
   return {
     connected: dbSettings?.gmailConnected ?? DEFAULT_SETTINGS.gmailConnected,
@@ -114,43 +116,26 @@ export async function getGmailSettings(userId: string): Promise<{
 }
 
 /**
- * Update settings in database for a user.
- * No explicit cache invalidation is needed: `getSettings` is request-scoped,
- * and after a mutation callers are expected to `revalidatePath` so the next
- * render triggers a fresh query.
+ * Re-encrypts secrets that were stored in plaintext ("plain:" prefix, written
+ * while ENCRYPTION_KEY was not configured) now that a key is available.
+ * Best effort: a failure is logged and the plaintext value keeps working.
  */
-export async function updateSettings(
+export async function encryptPlaintextSecrets(
   userId: string,
-  updates: Partial<Omit<AppSettings, "lastGmailImport">>
-): Promise<AppSettings> {
-  await db.settings.upsert({
-    where: { userId },
-    update: updates,
-    create: {
-      userId,
-      ...DEFAULT_SETTINGS,
-      ...updates,
-    },
-  });
+  row: { eodhdApiKey?: string | null; gmailRefreshToken?: string | null }
+): Promise<void> {
+  try {
+    const data: { eodhdApiKey?: string; gmailRefreshToken?: string } = {};
+    if (isUpgradablePlaintext(row.eodhdApiKey)) {
+      data.eodhdApiKey = encrypt(decryptIfEncrypted(row.eodhdApiKey));
+    }
+    if (isUpgradablePlaintext(row.gmailRefreshToken)) {
+      data.gmailRefreshToken = encrypt(decryptIfEncrypted(row.gmailRefreshToken));
+    }
+    if (Object.keys(data).length === 0) return;
 
-  return getSettings(userId);
-}
-
-/**
- * Ensure settings record exists in database for a user
- */
-export async function ensureSettingsExist(userId: string): Promise<void> {
-  const exists = await db.settings.findUnique({
-    where: { userId },
-    select: { id: true },
-  });
-
-  if (!exists) {
-    await db.settings.create({
-      data: {
-        userId,
-        ...DEFAULT_SETTINGS,
-      },
-    });
+    await db.settings.updateMany({ where: { userId }, data });
+  } catch (error) {
+    console.error("Failed to encrypt plaintext secrets:", error);
   }
 }

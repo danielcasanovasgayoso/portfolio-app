@@ -10,6 +10,7 @@ import type { Locale } from "@/i18n/config";
 import { z } from "zod";
 import { encryptIfConfigured, decryptIfEncrypted } from "@/lib/crypto";
 import type { ErrorCode } from "@/lib/errors";
+import { encryptPlaintextSecrets } from "@/services/settings.service";
 
 export interface SettingsData {
   eodhdApiKey: string | null;
@@ -28,6 +29,7 @@ export async function getSettings(): Promise<SettingsData> {
   const settings = await db.settings.findUnique({
     where: { userId },
   });
+  if (settings) await encryptPlaintextSecrets(userId, settings);
 
   if (!settings) {
     // Create default settings if none exist
