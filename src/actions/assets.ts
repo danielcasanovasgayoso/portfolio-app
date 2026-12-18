@@ -8,6 +8,7 @@ import type { AssetClass } from "@prisma/client";
 import { getUserId } from "@/lib/auth";
 import { refreshAssetPrice } from "@/services/price.service";
 import { consumeRateLimit, RateLimitError } from "@/lib/rate-limit";
+import { AssetClassEnum } from "@/lib/validators";
 
 /**
  * Update a single asset's class (e.g. reclassify a STOCK as an ETF)
@@ -16,6 +17,10 @@ export async function updateAssetCategory(
   assetId: string,
   category: AssetClass
 ): Promise<ActionResult<void>> {
+  if (!AssetClassEnum.safeParse(category).success) {
+    return { success: false, error: "Invalid asset class", code: "VALIDATION_ERROR" };
+  }
+
   try {
     const userId = await getUserId();
 

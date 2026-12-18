@@ -6,7 +6,7 @@ import { testApiKey } from "@/lib/eodhd";
 import { revalidatePath } from "next/cache";
 import { getUserId } from "@/lib/auth";
 import { setUserLocale } from "@/i18n/locale";
-import type { Locale } from "@/i18n/config";
+import { isLocale, type Locale } from "@/i18n/config";
 import { z } from "zod";
 import { encryptIfConfigured, decryptIfEncrypted } from "@/lib/crypto";
 import type { ErrorCode } from "@/lib/errors";
@@ -125,9 +125,16 @@ export async function removeApiKey(): Promise<{
   }
 }
 
+const ThemeSchema = z.enum(["light", "dark", "system"]);
+
 export async function updateTheme(
   theme: "light" | "dark" | "system"
 ): Promise<{ success: boolean; error?: string; code?: ErrorCode }> {
+  // Server actions accept any value from the client; the type is not a check.
+  if (!ThemeSchema.safeParse(theme).success) {
+    return { success: false, error: "Invalid theme", code: "VALIDATION_ERROR" };
+  }
+
   try {
     const userId = await getUserId();
 
@@ -151,6 +158,10 @@ export async function updateTheme(
 export async function updateLocale(
   locale: Locale
 ): Promise<{ success: boolean; error?: string; code?: ErrorCode }> {
+  if (!isLocale(locale)) {
+    return { success: false, error: "Invalid locale", code: "VALIDATION_ERROR" };
+  }
+
   try {
     await setUserLocale(locale);
     revalidatePath("/summary");
