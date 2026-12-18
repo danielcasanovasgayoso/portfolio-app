@@ -348,6 +348,8 @@
     "themeUsing": "Usando modo {theme}",
     "language": "Idioma",
     "languageDesc": "Elige el idioma de la interfaz",
+    "benchmark": "Índice de referencia",
+    "benchmarkDesc": "Con qué se compara tu rentabilidad",
     "privacy": "Ocultar importes",
     "privacyDesc": "Difumina todos los importes en este dispositivo",
     "exportData": "Exportar Datos",

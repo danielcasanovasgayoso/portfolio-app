@@ -371,6 +371,9 @@ model Settings {
   priceCacheDurationMin Int     @default(60)
   theme                 String  @default("system")
   locale                String  @default("es-ES")
+  // ISIN of one of the user's own assets to compare performance against.
+  // Null means the default market index.
+  benchmarkIsin         String?
 
   gmailConnected    Boolean   @default(false)
   gmailRefreshToken String?

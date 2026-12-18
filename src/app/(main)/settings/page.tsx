@@ -6,6 +6,7 @@ import {
   EyeOff,
   Globe,
   Key,
+  LineChart,
   Palette,
   Upload,
   User,
@@ -14,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ApiKeyForm } from "@/components/settings/ApiKeyForm";
 import { ThemeToggle } from "@/components/settings/ThemeToggle";
 import { LanguageSwitcher } from "@/components/settings/LanguageSwitcher";
+import { BenchmarkSelect } from "@/components/settings/BenchmarkSelect";
 import { PrivacyToggle } from "@/components/portfolio";
 import { DatabaseReset } from "@/components/settings/DatabaseReset";
 import { ExportData } from "@/components/settings/ExportData";
@@ -26,6 +28,7 @@ import {
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { getSettings } from "@/actions/settings";
 import { requireAuth } from "@/lib/auth";
+import { defaultBenchmark, getBenchmarkOptions } from "@/services/benchmark.service";
 
 export default async function SettingsPage() {
   const user = await requireAuth();
@@ -48,16 +51,19 @@ export default async function SettingsPage() {
         </SettingSection>
 
         <Suspense fallback={<SettingsContentSkeleton />}>
-          <SettingsContent />
+          <SettingsContent userId={user.id} />
         </Suspense>
       </main>
     </div>
   );
 }
 
-async function SettingsContent() {
-  const settings = await getSettings();
-  const t = await getTranslations("settings");
+async function SettingsContent({ userId }: { userId: string }) {
+  const [settings, benchmarkOptions, t] = await Promise.all([
+    getSettings(),
+    getBenchmarkOptions(userId),
+    getTranslations("settings"),
+  ]);
 
   return (
     <>
@@ -85,6 +91,17 @@ async function SettingsContent() {
           description={t("languageDesc")}
         >
           <LanguageSwitcher />
+        </SettingRow>
+        <SettingRow
+          icon={LineChart}
+          label={t("benchmark")}
+          description={t("benchmarkDesc")}
+        >
+          <BenchmarkSelect
+            currentIsin={settings.benchmarkIsin}
+            defaultName={defaultBenchmark().name}
+            options={benchmarkOptions.map(({ isin, name }) => ({ isin, name }))}
+          />
         </SettingRow>
         <SettingRow
           icon={EyeOff}

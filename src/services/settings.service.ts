@@ -28,6 +28,10 @@ export interface AppSettings {
   defaultCurrency: string;
   theme: string;
   locale: string;
+
+  // Performance comparison: ISIN of one of the user's assets, or null for
+  // the default index.
+  benchmarkIsin: string | null;
 }
 
 /**
@@ -43,6 +47,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   defaultCurrency: "EUR",
   theme: "system",
   locale: "es-ES",
+  benchmarkIsin: null,
 };
 
 /**
@@ -75,6 +80,7 @@ export const getSettings = cache(async (userId: string): Promise<AppSettings> =>
       defaultCurrency: dbSettings.defaultCurrency,
       theme: dbSettings.theme,
       locale: dbSettings.locale,
+      benchmarkIsin: dbSettings.benchmarkIsin,
     }),
   };
 });

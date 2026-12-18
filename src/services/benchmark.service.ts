@@ -1,7 +1,12 @@
 // Benchmark price history for the investments performance comparison.
 // Read-only reference data from EODHD, cached in Next's data cache.
+//
+// The benchmark is, in order of preference: the asset the user picked in
+// Settings (one of their own funds, ETFs or stocks), the BENCHMARK_SYMBOL
+// environment variable, or the default index below.
 
 import { fetchHistoricalPrices } from "@/lib/eodhd";
+import { scopedDb } from "@/lib/scoped-db";
 import type { SeriesPoint } from "@/lib/series";
 import { getSettings } from "./settings.service";
 
@@ -19,9 +24,40 @@ export interface BenchmarkSeries {
   series: SeriesPoint[];
 }
 
-function benchmarkConfig(): { symbol: string; name: string } {
-  const override = process.env.BENCHMARK_SYMBOL?.trim();
+/** One of the user's assets that can serve as the benchmark. */
+export interface BenchmarkOption {
+  isin: string;
+  ticker: string;
+  name: string;
+}
+
+/** The market index used when the user has not picked an asset. */
+export function defaultBenchmark(
+  envSymbol = process.env.BENCHMARK_SYMBOL
+): { symbol: string; name: string } {
+  const override = envSymbol?.trim();
   return override ? { symbol: override, name: override } : DEFAULT_BENCHMARK;
+}
+
+/** EODHD symbol and display name for the chosen asset, or the default. */
+export function resolveBenchmark(
+  chosen: BenchmarkOption | null,
+  envSymbol = process.env.BENCHMARK_SYMBOL
+): { symbol: string; name: string } {
+  return chosen ? { symbol: chosen.ticker, name: chosen.name } : defaultBenchmark(envSymbol);
+}
+
+/**
+ * The user's assets that have a market price feed, for the benchmark picker.
+ * Manual-priced assets have no price history to compare against.
+ */
+export async function getBenchmarkOptions(userId: string): Promise<BenchmarkOption[]> {
+  const assets = await scopedDb(userId).asset.findMany({
+    where: { manualPricing: false, ticker: { not: null } },
+    select: { isin: true, ticker: true, name: true },
+    orderBy: { name: "asc" },
+  });
+  return assets.flatMap((a) => (a.ticker ? [{ isin: a.isin, ticker: a.ticker, name: a.name }] : []));
 }
 
 /**
@@ -33,9 +69,15 @@ export async function getBenchmarkSeries(
   userId: string,
   from: string
 ): Promise<BenchmarkSeries | null> {
-  const { symbol, name } = benchmarkConfig();
+  let symbol = defaultBenchmark().symbol;
   try {
     const settings = await getSettings(userId);
+    const chosen = settings.benchmarkIsin
+      ? (await getBenchmarkOptions(userId)).find((o) => o.isin === settings.benchmarkIsin) ?? null
+      : null;
+    const resolved = resolveBenchmark(chosen);
+    symbol = resolved.symbol;
+
     const prices = await fetchHistoricalPrices(symbol, {
       from: new Date(`${from}T00:00:00Z`),
       period: "d",
@@ -51,7 +93,7 @@ export async function getBenchmarkSeries(
       .filter((p) => p.close > 0)
       .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
-    return series.length > 0 ? { name, series } : null;
+    return series.length > 0 ? { name: resolved.name, series } : null;
   } catch (error) {
     console.warn(
       `Benchmark ${symbol} unavailable:`,

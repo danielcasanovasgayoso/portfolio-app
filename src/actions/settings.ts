@@ -19,6 +19,7 @@ export interface SettingsData {
   locale: string;
   gmailConnected: boolean;
   lastGmailImport: string | null;
+  benchmarkIsin: string | null;
 }
 
 export async function getSettings(): Promise<SettingsData> {
@@ -42,6 +43,7 @@ export async function getSettings(): Promise<SettingsData> {
       locale: newSettings.locale,
       gmailConnected: newSettings.gmailConnected,
       lastGmailImport: null,
+      benchmarkIsin: null,
     };
   }
 
@@ -63,6 +65,7 @@ export async function getSettings(): Promise<SettingsData> {
     locale: settings.locale,
     gmailConnected: settings.gmailConnected,
     lastGmailImport: settings.lastGmailImport?.toISOString() || null,
+    benchmarkIsin: settings.benchmarkIsin,
   };
 }
 
@@ -154,6 +157,45 @@ export async function updateLocale(
     return {
       success: false,
       error: error instanceof Error ? error.message : "Failed to update locale",
+    };
+  }
+}
+
+/**
+ * Set the asset the investments performance is compared with, by ISIN, or
+ * null for the default index. The asset must be one of the user's own with a
+ * market price feed.
+ */
+export async function updateBenchmark(
+  isin: string | null
+): Promise<{ success: boolean; error?: string; code?: ErrorCode }> {
+  try {
+    const userId = await getUserId();
+
+    if (isin !== null) {
+      const asset = await scopedDb(userId).asset.findFirst({
+        where: { isin, manualPricing: false, ticker: { not: null } },
+        select: { id: true },
+      });
+      if (!asset) {
+        return { success: false, error: "Asset not found", code: "ASSET_NOT_FOUND" };
+      }
+    }
+
+    await db.settings.upsert({
+      where: { userId },
+      update: { benchmarkIsin: isin },
+      create: { userId, benchmarkIsin: isin },
+    });
+
+    revalidatePath("/settings");
+    revalidatePath("/investments/chart");
+    return { success: true };
+  } catch (error) {
+    console.error("Failed to update benchmark:", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Failed to update benchmark",
     };
   }
 }
