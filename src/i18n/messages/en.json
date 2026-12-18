@@ -507,6 +507,7 @@
     "EXTERNAL_API_ERROR": "External API error",
     "CONFIGURATION_ERROR": "Configuration error",
     "IMPORT_ERROR": "Import error",
-    "UNKNOWN_ERROR": "An unexpected error occurred"
+    "UNKNOWN_ERROR": "An unexpected error occurred",
+    "RATE_LIMITED": "Too many requests. Please wait a few minutes and try again."
   }
 }

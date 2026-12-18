@@ -3,6 +3,7 @@ import { getUserId } from "@/lib/auth";
 import { refreshAllPrices, backfillAllHistoricalPrices } from "@/services/price.service";
 import { revalidatePath } from "next/cache";
 import type { SSEEvent } from "@/types/price-refresh";
+import { consumeRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,14 @@ export async function GET() {
     userId = await getUserId();
   } catch {
     return new Response("Unauthorized", { status: 401 });
+  }
+
+  const limit = await consumeRateLimit("priceRefresh", userId);
+  if (!limit.allowed) {
+    return new Response("Too many price refreshes", {
+      status: 429,
+      headers: { "Retry-After": String(limit.retryAfterSec) },
+    });
   }
 
   const encoder = new TextEncoder();

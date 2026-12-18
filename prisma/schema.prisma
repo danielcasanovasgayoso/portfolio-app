@@ -402,3 +402,16 @@ model ApiToken {
 
   @@index([userId])
 }
+
+// ─────────────────────────────────────────────────────────────
+// Cross-cutting: rate limiting
+// ─────────────────────────────────────────────────────────────
+
+// Fixed-window request counter, one row per "<rule>:<subject>" key (see
+// src/lib/rate-limit.ts). Kept in Postgres so limits hold across serverless
+// instances. Written only through raw SQL, never through the Prisma client.
+model RateLimit {
+  key         String   @id
+  windowStart DateTime @db.Timestamptz(3)
+  count       Int
+}

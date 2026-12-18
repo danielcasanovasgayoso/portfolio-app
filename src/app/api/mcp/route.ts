@@ -7,6 +7,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { authenticateMcpRequest, type McpPrincipal } from "@/lib/mcp/auth";
 import { createPortfolioMcpServer } from "@/lib/mcp/server";
 import { protectedResourceMetadataUrl } from "@/lib/mcp/oauth-metadata";
+import { consumeRateLimit, formatWait } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,11 +39,28 @@ function unauthorized(request: NextRequest, hadToken: boolean): NextResponse {
   );
 }
 
+function tooManyRequests(retryAfterSec: number): NextResponse {
+  return NextResponse.json(
+    {
+      jsonrpc: "2.0",
+      id: null,
+      error: {
+        code: -32000,
+        message: `Rate limit exceeded. Try again in ${formatWait(retryAfterSec)}.`,
+      },
+    },
+    { status: 429, headers: { "Retry-After": String(retryAfterSec) } }
+  );
+}
+
 async function handle(request: NextRequest): Promise<Response> {
   const principal = await authenticateMcpRequest(request);
   if (!principal) {
     return unauthorized(request, request.headers.has("authorization"));
   }
+
+  const limit = await consumeRateLimit("mcp", principal.userId);
+  if (!limit.allowed) return tooManyRequests(limit.retryAfterSec);
 
   const authInfo: AuthInfo = {
     token: "[redacted]",

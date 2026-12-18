@@ -13,6 +13,7 @@ import type {
 } from "@modelcontextprotocol/server";
 import { runAsUser, type AuthUser } from "@/lib/auth";
 import type { ActionResult } from "@/lib/action-utils";
+import { RateLimitError } from "@/lib/rate-limit";
 
 /** Error whose message is meant for the model (bad input, not found, ...). */
 export class ToolError extends Error {}
@@ -68,7 +69,9 @@ export function defineTool<S extends ObjectSchema>(
       const data = await runAsUser(ctx.user, () => run(args as z.infer<S>));
       return jsonResult(data);
     } catch (error) {
-      if (error instanceof ToolError) return errorResult(error.message);
+      if (error instanceof ToolError || error instanceof RateLimitError) {
+        return errorResult(error.message);
+      }
       if (error instanceof z.ZodError) {
         const issue = error.issues[0];
         return errorResult(

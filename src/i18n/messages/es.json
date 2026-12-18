@@ -507,6 +507,7 @@
     "EXTERNAL_API_ERROR": "Error de API externa",
     "CONFIGURATION_ERROR": "Error de configuración",
     "IMPORT_ERROR": "Error de importación",
-    "UNKNOWN_ERROR": "Ha ocurrido un error inesperado"
+    "UNKNOWN_ERROR": "Ha ocurrido un error inesperado",
+    "RATE_LIMITED": "Demasiadas solicitudes. Espera unos minutos y vuelve a intentarlo."
   }
 }
