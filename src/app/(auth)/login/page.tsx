@@ -3,8 +3,14 @@ import { GoogleButton } from "@/components/auth/GoogleButton";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
-export default async function LoginPage() {
+interface LoginPageProps {
+  searchParams: Promise<{ next?: string | string[] }>;
+}
+
+export default async function LoginPage({ searchParams }: LoginPageProps) {
   const t = await getTranslations("auth");
+  const { next } = await searchParams;
+  const nextPath = typeof next === "string" ? next : undefined;
 
   return (
     <div className="space-y-6">
@@ -15,7 +21,7 @@ export default async function LoginPage() {
         </p>
       </div>
 
-      <LoginForm />
+      <LoginForm next={nextPath} />
 
       <div className="relative">
         <div className="absolute inset-0 flex items-center">
@@ -28,7 +34,7 @@ export default async function LoginPage() {
         </div>
       </div>
 
-      <GoogleButton />
+      <GoogleButton next={nextPath} />
 
       <p className="text-center text-sm text-muted-foreground">
         {t("noAccount")}{" "}
