@@ -4,87 +4,53 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SubPageHeader } from "@/components/layout/PageHeader";
 import {
   getPortfolioData,
-  getPortfolioValueHistory,
+  getPortfolioPerformance,
 } from "@/services/portfolio.service";
-import { formatCurrency, formatPercent } from "@/lib/formatters";
+import { getFormatters } from "@/lib/formatters.server";
 import { cn } from "@/lib/utils";
-import { PriceChart } from "@/components/charts";
+import { PriceChart, type ChartLine } from "@/components/charts";
+import { PerformanceCard } from "@/components/portfolio/PerformanceCard";
 import { requireAuth } from "@/lib/auth";
 
-interface MonthlyChange {
-  month: string; // "2026-03"
-  label: string; // "Mar 2026"
-  startValue: number;
-  endValue: number;
-  change: number;
-  changePercent: number;
-}
-
-function computeMonthlyChanges(
-  chartData: { date: string; close: number }[]
-): MonthlyChange[] {
-  if (chartData.length === 0) return [];
-
-  // Group data points by month (YYYY-MM)
-  const byMonth = new Map<string, { first: number; last: number }>();
-  for (const point of chartData) {
-    const month = point.date.substring(0, 7); // "YYYY-MM"
-    const existing = byMonth.get(month);
-    if (!existing) {
-      byMonth.set(month, { first: point.close, last: point.close });
-    } else {
-      existing.last = point.close;
-    }
-  }
-
-  // Get last 12 months
-  const sortedMonths = Array.from(byMonth.keys()).sort();
-  const last12 = sortedMonths.slice(-12);
-
-  const monthFormatter = new Intl.DateTimeFormat("es-ES", {
-    month: "short",
-    year: "numeric",
-  });
-
-  const result: MonthlyChange[] = [];
-  for (let i = 0; i < last12.length; i++) {
-    const month = last12[i];
-    const data = byMonth.get(month)!;
-
-    // Start value: previous month's last value, or this month's first value
-    const prevMonth = i > 0 ? last12[i - 1] : sortedMonths[sortedMonths.indexOf(month) - 1];
-    const startValue = prevMonth ? byMonth.get(prevMonth)!.last : data.first;
-    const endValue = data.last;
-    const change = endValue - startValue;
-    const changePercent = startValue > 0 ? change / startValue : 0;
-
-    const date = new Date(month + "-15");
-    result.push({
-      month,
-      label: monthFormatter.format(date),
-      startValue,
-      endValue,
-      change,
-      changePercent,
-    });
-  }
-
-  return result;
-}
+const INVESTED_COLOR = "hsl(220, 9%, 55%)";
+const BENCHMARK_COLOR = "hsl(217, 91%, 60%)";
 
 export default async function InvestmentsChartPage() {
+  const { formatCurrency, formatPercent, intlLocale } = await getFormatters();
   const user = await requireAuth();
   const t = await getTranslations("portfolioChart");
 
   // Investments domain only — wallet cash and real-estate equity are
   // aggregated exclusively on the dashboard.
-  const [data, chartData] = await Promise.all([
+  const [data, performance] = await Promise.all([
     getPortfolioData(user.id),
-    getPortfolioValueHistory(user.id),
+    getPortfolioPerformance(user.id),
   ]);
 
   const totalValue = data.totals.total?.marketValue ?? 0;
-  const monthlyChanges = computeMonthlyChanges(chartData).reverse(); // Most recent first
+  const monthFormatter = new Intl.DateTimeFormat(intlLocale, {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const months = [...performance.months].reverse(); // Most recent first
+
+  const extraLines: ChartLine[] = [
+    {
+      dataKey: "invested",
+      name: t("netContributions"),
+      color: INVESTED_COLOR,
+      dashed: true,
+    },
+  ];
+  if (performance.benchmarkName) {
+    extraLines.push({
+      dataKey: "benchmark",
+      name: t("benchmarkShadow", { name: performance.benchmarkName }),
+      color: BENCHMARK_COLOR,
+      dashed: true,
+    });
+  }
 
   return (
     <div className="min-h-screen pb-nav">
@@ -100,13 +66,19 @@ export default async function InvestmentsChartPage() {
       />
 
       <main className="p-4 space-y-4">
-        {chartData.length > 1 ? (
+        {performance.series.length > 1 ? (
           <Card>
             <CardHeader>
               <CardTitle>{t("title")}</CardTitle>
             </CardHeader>
             <CardContent>
-              <PriceChart data={chartData} showTimeframes />
+              <PriceChart
+                data={performance.series}
+                showTimeframes
+                seriesLabel={t("value")}
+                extraLines={extraLines}
+                contributionsKey="invested"
+              />
             </CardContent>
           </Card>
         ) : (
@@ -119,14 +91,22 @@ export default async function InvestmentsChartPage() {
           </Card>
         )}
 
-        {monthlyChanges.length > 0 && (
+        {performance.periods.length > 0 && (
+          <PerformanceCard
+            periods={performance.periods}
+            benchmarkName={performance.benchmarkName}
+          />
+        )}
+
+        {months.length > 0 && (
           <Card>
             <CardHeader>
               <CardTitle>{t("monthlyChanges")}</CardTitle>
+              <p className="text-xs text-muted-foreground">{t("monthlyChangesHint")}</p>
             </CardHeader>
             <CardContent className="space-y-0">
-              {monthlyChanges.map((m) => {
-                const isPositive = m.change >= 0;
+              {months.map((m) => {
+                const isPositive = m.profit >= 0;
                 return (
                   <div
                     key={m.month}
@@ -138,9 +118,18 @@ export default async function InvestmentsChartPage() {
                       ) : (
                         <TrendingDown className="w-4 h-4 text-red-600 dark:text-red-400" />
                       )}
-                      <span className="text-sm font-medium capitalize">
-                        {m.label}
-                      </span>
+                      <div>
+                        <span className="text-sm font-medium capitalize">
+                          {monthFormatter.format(new Date(`${m.month}-15T00:00:00Z`))}
+                        </span>
+                        {m.netFlows !== 0 && (
+                          <span className="block text-xs text-muted-foreground sensitive-amount">
+                            {m.netFlows > 0
+                              ? t("contributed", { amount: formatCurrency(m.netFlows) })
+                              : t("withdrawn", { amount: formatCurrency(-m.netFlows) })}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className="text-right">
                       <p className="text-sm font-mono font-semibold tabular-nums sensitive-amount">
@@ -156,9 +145,9 @@ export default async function InvestmentsChartPage() {
                       >
                         <span className="sensitive-amount">
                           {isPositive ? "+" : ""}
-                          {formatCurrency(m.change)}
+                          {formatCurrency(m.profit)}
                         </span>{" "}
-                        ({formatPercent(m.changePercent)})
+                        ({formatPercent(m.twr)})
                       </p>
                     </div>
                   </div>

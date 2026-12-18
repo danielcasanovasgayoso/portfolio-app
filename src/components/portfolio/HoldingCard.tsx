@@ -2,12 +2,8 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import {
-  formatCurrency,
-  formatPercent,
-  formatDate,
-  getGainClass,
-} from "@/lib/formatters";
+import { getGainClass } from "@/lib/formatters";
+import { useFormatters } from "@/lib/use-formatters";
 import type { Holding } from "@/types/portfolio";
 import { cn } from "@/lib/utils";
 import { getAssetAccentColor } from "@/lib/asset-colors";
@@ -24,6 +20,7 @@ export function HoldingCard({
   totalPortfolioValue,
   accentColor,
 }: HoldingCardProps) {
+  const { formatCurrency, formatPercent, formatDate } = useFormatters();
   const t = useTranslations("portfolio");
 
   const percentNum =

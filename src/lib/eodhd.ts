@@ -98,7 +98,8 @@ function getApiKey(apiKey?: string | null): string {
 async function fetchWithRetry<T>(
   url: string,
   apiKey?: string | null,
-  retries: number = EODHD.RETRY_ATTEMPTS
+  retries: number = EODHD.RETRY_ATTEMPTS,
+  revalidateSeconds?: number
 ): Promise<T> {
   const key = getApiKey(apiKey);
   const separator = url.includes("?") ? "&" : "?";
@@ -112,7 +113,11 @@ async function fetchWithRetry<T>(
         headers: {
           Accept: "application/json",
         },
-        cache: "no-store",
+        // Reference data that changes once a day (e.g. the benchmark) can
+        // opt into Next's data cache; prices for holdings are always fresh.
+        ...(revalidateSeconds
+          ? { next: { revalidate: revalidateSeconds } }
+          : { cache: "no-store" as const }),
       });
 
       if (!response.ok) {
@@ -184,6 +189,8 @@ export async function fetchHistoricalPrices(
     to?: Date;
     period?: "d" | "w" | "m"; // daily, weekly, monthly
     apiKey?: string | null;
+    /** Cache the response for this many seconds instead of fetching fresh. */
+    revalidateSeconds?: number;
   }
 ): Promise<EODHDPrice[]> {
   const formattedTicker = formatTicker(ticker);
@@ -207,7 +214,12 @@ export async function fetchHistoricalPrices(
     url += `?${params.join("&")}`;
   }
 
-  return fetchWithRetry<EODHDPrice[]>(url, options?.apiKey);
+  return fetchWithRetry<EODHDPrice[]>(
+    url,
+    options?.apiKey,
+    EODHD.RETRY_ATTEMPTS,
+    options?.revalidateSeconds
+  );
 }
 
 /**

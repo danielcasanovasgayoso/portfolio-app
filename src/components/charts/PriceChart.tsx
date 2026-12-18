@@ -13,7 +13,8 @@ import {
 } from "recharts";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { formatCurrency } from "@/lib/formatters";
+import { useFormatters } from "@/lib/use-formatters";
+import { timeWeightedReturn } from "@/services/performance.calc";
 
 interface PriceDataPoint {
   date: string;
@@ -21,6 +22,15 @@ interface PriceDataPoint {
   open?: number;
   high?: number;
   low?: number;
+  // Points may carry extra numeric fields for `extraLines`, keyed by dataKey.
+}
+
+/** An additional series drawn over the main one (e.g. invested capital). */
+export interface ChartLine {
+  dataKey: string;
+  name: string;
+  color: string;
+  dashed?: boolean;
 }
 
 interface PriceChartProps {
@@ -28,6 +38,16 @@ interface PriceChartProps {
   avgPrice?: number;
   className?: string;
   showTimeframes?: boolean;
+  /** Name of the main series in the tooltip and legend. */
+  seriesLabel?: string;
+  /** Extra series sharing the same axis; a legend is shown when present. */
+  extraLines?: ChartLine[];
+  /**
+   * Key of a cumulative net-contributions field on each point. When set, the
+   * header shows market profit (value change minus money added) and the
+   * time-weighted return for the visible range, instead of the raw change.
+   */
+  contributionsKey?: string;
   /**
    * Visual variant. "onDark" brightens axis labels and grid lines for use on
    * the dark hero gradient, where the default muted-foreground gray is too low
@@ -65,8 +85,12 @@ export function PriceChart({
   avgPrice,
   className,
   showTimeframes = true,
+  seriesLabel = "Price",
+  extraLines,
+  contributionsKey,
   variant = "default",
 }: PriceChartProps) {
+  const { formatCurrency, formatPercent, intlLocale } = useFormatters();
   const [timeframe, setTimeframe] = useState<Timeframe>("YTD");
 
   // On the hero gradient the default muted gray is hard to read, so brighten
@@ -98,15 +122,41 @@ export function PriceChart({
       return { minPrice: 0, maxPrice: 100, priceChange: 0, priceChangePercent: 0 };
     }
 
+    // The axis must fit every drawn series, not only the main one.
     const prices = filteredData.map((d) => d.close);
+    for (const line of extraLines ?? []) {
+      for (const d of filteredData) {
+        const v = (d as unknown as Record<string, unknown>)[line.dataKey];
+        if (typeof v === "number") prices.push(v);
+      }
+    }
     const min = Math.min(...prices);
     const max = Math.max(...prices);
     const padding = (max - min) * 0.1;
 
     const firstPrice = filteredData[0].close;
     const lastPrice = filteredData[filteredData.length - 1].close;
-    const change = lastPrice - firstPrice;
-    const changePercent = firstPrice > 0 ? (change / firstPrice) * 100 : 0;
+    let change = lastPrice - firstPrice;
+    let changePercent = firstPrice > 0 ? (change / firstPrice) * 100 : 0;
+
+    if (contributionsKey) {
+      // Measured from the last point before the window (zero before the
+      // first one), as the performance card does, so the numbers agree.
+      const contributed = (d: PriceDataPoint) => {
+        const v = (d as unknown as Record<string, unknown>)[contributionsKey];
+        return typeof v === "number" ? v : 0;
+      };
+      const anchor = data[data.length - filteredData.length - 1];
+      const startValue = anchor?.close ?? 0;
+      const startContributed = anchor ? contributed(anchor) : 0;
+      const points = filteredData.map((d, i) => ({
+        close: d.close,
+        flow: contributed(d) - (i === 0 ? startContributed : contributed(filteredData[i - 1])),
+      }));
+      const endContributed = contributed(filteredData[filteredData.length - 1]);
+      change = lastPrice - startValue - (endContributed - startContributed);
+      changePercent = (timeWeightedReturn(points, startValue) ?? 0) * 100;
+    }
 
     return {
       minPrice: Math.max(0, min - padding),
@@ -114,9 +164,10 @@ export function PriceChart({
       priceChange: change,
       priceChangePercent: changePercent,
     };
-  }, [filteredData]);
+  }, [data, filteredData, extraLines, contributionsKey]);
 
   const isPositive = priceChange >= 0;
+  const mainColor = isPositive ? "hsl(142, 76%, 36%)" : "hsl(0, 84%, 60%)";
 
   if (data.length === 0) {
     return (
@@ -151,8 +202,7 @@ export function PriceChart({
                 isPositive ? "text-green-600" : "text-red-600"
               )}
             >
-              ({isPositive ? "+" : ""}
-              {priceChangePercent.toFixed(2)}%)
+              ({formatPercent(priceChangePercent / 100)})
             </span>
           </div>
           <div role="group" aria-label="Timeframe" className="flex gap-1">
@@ -188,7 +238,7 @@ export function PriceChart({
               dataKey="date"
               tickFormatter={(date) => {
                 const d = new Date(date);
-                return d.toLocaleDateString("es-ES", {
+                return d.toLocaleDateString(intlLocale, {
                   month: "short",
                   day: "numeric",
                 });
@@ -202,7 +252,7 @@ export function PriceChart({
             <YAxis
               domain={[minPrice, maxPrice]}
               tickFormatter={(value) =>
-                value.toLocaleString("es-ES", {
+                value.toLocaleString(intlLocale, {
                   minimumFractionDigits: 0,
                   maximumFractionDigits: 2,
                 })
@@ -215,9 +265,9 @@ export function PriceChart({
             />
             <Tooltip
               wrapperClassName="sensitive-chart"
-              formatter={(value) => [formatCurrency(Number(value)), "Price"]}
+              formatter={(value, name) => [formatCurrency(Number(value)), name]}
               labelFormatter={(date) =>
-                new Date(date).toLocaleDateString("es-ES", {
+                new Date(date).toLocaleDateString(intlLocale, {
                   weekday: "short",
                   year: "numeric",
                   month: "short",
@@ -244,10 +294,24 @@ export function PriceChart({
                 }}
               />
             )}
+            {extraLines?.map((line) => (
+              <Line
+                key={line.dataKey}
+                type="monotone"
+                dataKey={line.dataKey}
+                name={line.name}
+                stroke={line.color}
+                strokeWidth={1.5}
+                strokeDasharray={line.dashed ? "4 4" : undefined}
+                dot={false}
+                activeDot={{ r: 3 }}
+              />
+            ))}
             <Line
               type="monotone"
               dataKey="close"
-              stroke={isPositive ? "hsl(142, 76%, 36%)" : "hsl(0, 84%, 60%)"}
+              name={seriesLabel}
+              stroke={mainColor}
               strokeWidth={2}
               dot={false}
               activeDot={{ r: 4 }}
@@ -255,6 +319,29 @@ export function PriceChart({
           </LineChart>
         </ResponsiveContainer>
       </div>
+
+      {extraLines && extraLines.length > 0 && (
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          {[{ dataKey: "close", name: seriesLabel, color: mainColor, dashed: false }, ...extraLines].map(
+            (line) => (
+              <li key={line.dataKey} className="flex items-center gap-1.5">
+                <svg width="16" height="4" aria-hidden="true">
+                  <line
+                    x1="0"
+                    y1="2"
+                    x2="16"
+                    y2="2"
+                    stroke={line.color}
+                    strokeWidth={2}
+                    strokeDasharray={line.dashed ? "4 3" : undefined}
+                  />
+                </svg>
+                {line.name}
+              </li>
+            )
+          )}
+        </ul>
+      )}
     </div>
   );
 }

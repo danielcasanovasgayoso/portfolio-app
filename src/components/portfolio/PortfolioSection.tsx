@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
-import { formatCurrency, formatPercent, getGainClass } from "@/lib/formatters";
+import { getGainClass } from "@/lib/formatters";
+import { useFormatters } from "@/lib/use-formatters";
 import type { Holding, CategoryTotal } from "@/types/portfolio";
 import { HoldingCard } from "./HoldingCard";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,7 @@ export function PortfolioSection({
   isOther = false,
   accentColors,
 }: PortfolioSectionProps) {
+  const { formatCurrency, formatPercent } = useFormatters();
   const t = useTranslations("portfolio");
 
   if (holdings.length === 0) return null;

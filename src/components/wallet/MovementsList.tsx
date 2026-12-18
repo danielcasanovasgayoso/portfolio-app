@@ -12,7 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatCurrency, formatDate } from "@/lib/formatters";
+import { useFormatters } from "@/lib/use-formatters";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,6 +37,7 @@ interface MovementsListProps {
 }
 
 export function MovementsList({ movements }: MovementsListProps) {
+  const { formatCurrency, formatDate } = useFormatters();
   const t = useTranslations("wallet");
   const router = useRouter();
   const [editing, setEditing] = useState<SerializedCashMovement | null>(null);

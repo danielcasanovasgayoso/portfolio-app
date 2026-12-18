@@ -4,7 +4,7 @@ import { SubPageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireAuth } from "@/lib/auth";
 import { getPropertyDetail } from "@/services/real-estate.service";
-import { formatCurrency, formatPercent } from "@/lib/formatters";
+import { getFormatters } from "@/lib/formatters.server";
 import { AmortizationTable } from "@/components/real-estate/AmortizationTable";
 import { ValuationsManager } from "@/components/real-estate/ValuationsManager";
 import { AmortizationsManager } from "@/components/real-estate/AmortizationsManager";
@@ -119,6 +119,7 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
 }
 
 export default async function PropertyDetailPage({ params }: PageProps) {
+  const { formatCurrency, formatPercent } = await getFormatters();
   const user = await requireAuth();
   const { id } = await params;
   const t = await getTranslations("realEstate");

@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { addValuation, deleteValuation } from "@/actions/real-estate";
 import { DatePicker } from "@/components/real-estate/DatePicker";
-import { formatCurrency, formatDate } from "@/lib/formatters";
+import { useFormatters } from "@/lib/use-formatters";
 import { useActionError } from "@/lib/use-action-error";
 import type { PropertyValuationDto } from "@/types/real-estate";
 
@@ -29,6 +29,7 @@ export function ValuationsManager({
   propertyId: string;
   valuations: PropertyValuationDto[];
 }) {
+  const { formatCurrency, formatDate } = useFormatters();
   const t = useTranslations("realEstate");
   const tCommon = useTranslations("common");
   const router = useRouter();

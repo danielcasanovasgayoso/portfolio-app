@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
-import { formatCurrency, formatShares, formatDate } from "@/lib/formatters";
+import { useFormatters } from "@/lib/use-formatters";
 import { cn } from "@/lib/utils";
 import {
   Table,
@@ -54,6 +54,7 @@ export function TransactionTable({
   assets,
   onTransactionChange,
 }: TransactionTableProps) {
+  const { formatCurrency, formatShares, formatDate } = useFormatters();
   const [editingTransaction, setEditingTransaction] =
     useState<SerializedTransaction | null>(null);
   const [deletingTransaction, setDeletingTransaction] =

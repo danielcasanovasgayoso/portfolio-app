@@ -323,6 +323,8 @@ export async function exportPortfolioData(): Promise<{
         pricePerShare: t.pricePerShare ? Number(t.pricePerShare) : null,
         totalAmount: Number(t.totalAmount),
         fees: t.fees ? Number(t.fees) : 0,
+        // Kept so a Gmail import after a restore recognises these emails.
+        gmailMessageId: t.gmailMessageId ?? undefined,
       })),
       cashMovements: cashMovements.map((m) => ({
         date: m.date.toISOString().split("T")[0],
@@ -409,6 +411,7 @@ const ImportTransactionSchema = z.object({
   pricePerShare: z.number().finite().nullable().optional(),
   totalAmount: z.number().finite(),
   fees: z.number().finite().min(0).optional(),
+  gmailMessageId: z.string().min(1).max(200).nullable().optional(),
 });
 
 const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD");
@@ -472,6 +475,17 @@ const ImportDataSchema = z.object({
 });
 
 type ImportData = z.infer<typeof ImportDataSchema>;
+
+/** Identity of a transaction for duplicate detection on import. */
+function transactionKey(
+  assetId: string,
+  date: string,
+  type: string,
+  shares: number,
+  totalAmount: number
+): string {
+  return `${assetId}|${date}|${type}|${shares.toFixed(8)}|${totalAmount.toFixed(4)}`;
+}
 
 export async function importPortfolioData(jsonData: string): Promise<{
   success: boolean;
@@ -564,7 +578,33 @@ export async function importPortfolioData(jsonData: string): Promise<{
       }
     }
 
-    // Import transactions
+    // Import transactions, skipping ones already in the account: by Gmail
+    // message id when the backup has one, otherwise by content. Content
+    // matches are counted, so two identical rows in a backup restore as two.
+    const existingTransactions = await sdb.transaction.findMany({
+      select: {
+        assetId: true,
+        date: true,
+        type: true,
+        shares: true,
+        totalAmount: true,
+        gmailMessageId: true,
+      },
+    });
+    const existingGmailIds = new Set<string>();
+    const existingByContent = new Map<string, number>();
+    for (const t of existingTransactions) {
+      if (t.gmailMessageId) existingGmailIds.add(t.gmailMessageId);
+      const key = transactionKey(
+        t.assetId,
+        t.date.toISOString().split("T")[0],
+        t.type,
+        Number(t.shares),
+        Number(t.totalAmount)
+      );
+      existingByContent.set(key, (existingByContent.get(key) ?? 0) + 1);
+    }
+
     for (const txn of data.transactions) {
       if (!txn.isin || !txn.date || !txn.type) {
         transactionsSkipped++;
@@ -578,6 +618,21 @@ export async function importPortfolioData(jsonData: string): Promise<{
         continue;
       }
 
+      if (txn.gmailMessageId) {
+        if (existingGmailIds.has(txn.gmailMessageId)) {
+          transactionsSkipped++;
+          continue;
+        }
+      } else {
+        const key = transactionKey(assetId, txn.date, txn.type, txn.shares, txn.totalAmount);
+        const remaining = existingByContent.get(key) ?? 0;
+        if (remaining > 0) {
+          existingByContent.set(key, remaining - 1);
+          transactionsSkipped++;
+          continue;
+        }
+      }
+
       try {
         await db.transaction.create({
           data: {
@@ -589,8 +644,10 @@ export async function importPortfolioData(jsonData: string): Promise<{
             pricePerShare: txn.pricePerShare ?? null,
             totalAmount: txn.totalAmount,
             fees: txn.fees ?? 0,
+            gmailMessageId: txn.gmailMessageId ?? null,
           },
         });
+        if (txn.gmailMessageId) existingGmailIds.add(txn.gmailMessageId);
         transactionsImported++;
       } catch (error) {
         console.error(`Failed to import transaction for ${txn.isin}:`, error);

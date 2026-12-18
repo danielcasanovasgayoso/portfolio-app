@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatCurrency, formatShares, formatDate } from "@/lib/formatters";
+import { useFormatters } from "@/lib/use-formatters";
 import { deleteTransaction } from "@/actions/transactions";
 import type { SerializedTransaction } from "@/types/transaction";
 
@@ -29,6 +29,7 @@ export function DeleteTransactionDialog({
   transaction,
   onSuccess,
 }: DeleteTransactionDialogProps) {
+  const { formatCurrency, formatShares, formatDate } = useFormatters();
   const t = useTranslations("transactions");
   const [isPending, startTransition] = useTransition();
 

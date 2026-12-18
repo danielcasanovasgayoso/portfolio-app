@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { PriceChart } from "@/components/charts";
-import { formatCurrency } from "@/lib/formatters";
+import { useFormatters } from "@/lib/use-formatters";
 import {
   NET_WORTH_DOMAINS_COOKIE,
   mergeNetWorthHistory,
@@ -42,6 +42,7 @@ function persistEnabled(domains: NetWorthDomain[]) {
  * persisted per-device in a cookie that the server reads on the next render.
  */
 export function NetWorthHero({ domains, initialEnabled }: NetWorthHeroProps) {
+  const { formatCurrency } = useFormatters();
   const t = useTranslations("dashboard");
 
   // Only domains holding something are worth toggling; an empty one would

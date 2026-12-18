@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
-import { formatCurrency, formatShares, formatDate } from "@/lib/formatters";
+import { useFormatters } from "@/lib/use-formatters";
 import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
@@ -33,6 +33,7 @@ export function TransactionRow({
   onEdit,
   onDelete,
 }: TransactionRowProps) {
+  const { formatCurrency, formatShares, formatDate } = useFormatters();
   const t = useTranslations("transactions");
 
   const typeLabels: Record<string, string> = {

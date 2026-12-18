@@ -88,6 +88,8 @@ npm run dev               # Start dev server at http://localhost:3000
 | `npm run build` | Generate Prisma client + build for production |
 | `npm start` | Start production server |
 | `npm run lint` | Run ESLint |
+| `npm run typecheck` | Type-check with `tsc --noEmit` |
+| `npm test` | Run the Vitest suite once (`npm run test:watch` to watch) |
 | `npm run db:migrate` | Run Prisma migrations |
 | `npm run db:studio` | Open Prisma Studio |
 | `npm run db:seed` | Seed database with reference data |
@@ -114,7 +116,7 @@ src/
 
 ## Deployment
 
-Deployed on Vercel with a cron job that updates prices for all users' holdings on weekdays at 6 PM CET (`0 18 * * 1-5`).
+Deployed on Vercel with a cron job that updates prices for all users' holdings every day at 07:30 UTC (`30 7 * * *` in `vercel.json`; 08:30 in Madrid in winter, 09:30 in summer).
 
 ## License
 

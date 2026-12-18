@@ -18,7 +18,7 @@ import {
   NET_WORTH_DOMAINS_COOKIE,
   parseNetWorthDomains,
 } from "@/lib/net-worth-filter";
-import { formatCurrency, formatPercent } from "@/lib/formatters";
+import { useFormatters } from "@/lib/use-formatters";
 import { cn } from "@/lib/utils";
 import { DashboardSkeleton } from "@/components/skeletons";
 
@@ -177,6 +177,7 @@ function DomainCard({
   gainLoss?: number;
   gainLossPercent?: number;
 }) {
+  const { formatCurrency, formatPercent } = useFormatters();
   const hasGain = gainLoss !== undefined && gainLossPercent !== undefined;
   const isPositive = (gainLoss ?? 0) >= 0;
 

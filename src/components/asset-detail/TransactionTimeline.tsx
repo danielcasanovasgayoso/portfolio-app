@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { formatCurrency, formatShares, formatDate, formatPercent } from "@/lib/formatters";
+import { useFormatters } from "@/lib/use-formatters";
 import { cn } from "@/lib/utils";
 import {
   ArrowDownCircle,
@@ -66,6 +66,7 @@ export function TransactionTimeline({
   transactions,
   currentPrice,
 }: TransactionTimelineProps) {
+  const { formatCurrency, formatPercent, formatShares, formatDate } = useFormatters();
   const t = useTranslations("assetDetail");
 
   if (transactions.length === 0) {

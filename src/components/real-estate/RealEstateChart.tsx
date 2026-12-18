@@ -10,7 +10,7 @@ import {
   ResponsiveContainer,
   Legend,
 } from "recharts";
-import { formatCurrency } from "@/lib/formatters";
+import { useFormatters } from "@/lib/use-formatters";
 
 export interface RealEstateChartPoint {
   date: string;
@@ -49,6 +49,7 @@ interface RealEstateChartProps {
 }
 
 export function RealEstateChart({ data, labels }: RealEstateChartProps) {
+  const { formatCurrency, intlLocale } = useFormatters();
   if (data.length === 0) {
     return null;
   }
@@ -61,7 +62,7 @@ export function RealEstateChart({ data, labels }: RealEstateChartProps) {
           dataKey="date"
           tick={{ fontSize: 11 }}
           tickFormatter={(date: string) =>
-            new Date(date).toLocaleDateString("es-ES", {
+            new Date(date).toLocaleDateString(intlLocale, {
               month: "short",
               year: "2-digit",
             })
@@ -72,7 +73,7 @@ export function RealEstateChart({ data, labels }: RealEstateChartProps) {
           tick={{ fontSize: 11 }}
           width={70}
           tickFormatter={(value: number) =>
-            value.toLocaleString("es-ES", {
+            value.toLocaleString(intlLocale, {
               notation: "compact",
               maximumFractionDigits: 1,
             })
@@ -81,7 +82,7 @@ export function RealEstateChart({ data, labels }: RealEstateChartProps) {
         <Tooltip
           formatter={(value) => formatCurrency(Number(value))}
           labelFormatter={(date) =>
-            new Date(date as string).toLocaleDateString("es-ES", {
+            new Date(date as string).toLocaleDateString(intlLocale, {
               month: "long",
               year: "numeric",
             })

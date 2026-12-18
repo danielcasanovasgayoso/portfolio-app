@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 
 /**
  * Vercel Cron Job endpoint for updating prices
- * Schedule: 0 18 * * 1-5 (weekdays at 6PM CET)
+ * Schedule: 30 7 * * * (daily at 07:30 UTC), set in vercel.json
  *
  * Protected by CRON_SECRET to prevent unauthorized access.
  * Updates prices for ALL users with active holdings.
