@@ -23,7 +23,8 @@ export type ErrorCode =
   | "INVALID_JSON"
   | "IMPORT_BATCH_NOT_FOUND"
   | "IMPORT_NOT_PREVIEW"
-  | "OPERATION_FAILED";
+  | "OPERATION_FAILED"
+  | "RATE_LIMITED";
 
 /**
  * Base application error class

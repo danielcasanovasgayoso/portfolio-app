@@ -4,6 +4,7 @@ import { z } from "zod";
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { scopedDb } from "@/lib/scoped-db";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { AssetClassEnum, TransactionTypeEnum } from "@/lib/validators";
 import {
   getAssetPerformance,
@@ -516,6 +517,7 @@ export function registerInvestmentTools(ctx: ToolContext) {
         return { asset: found.name, price };
       }
 
+      await enforceRateLimit("priceRefresh", userId);
       const result = await refreshAllPrices(userId, { resolveIsins: true, forceRefresh: force });
       revalidatePath("/summary");
       revalidatePath("/investments", "layout");

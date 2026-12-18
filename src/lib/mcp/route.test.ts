@@ -9,6 +9,11 @@ vi.mock("@/lib/mcp/auth", () => ({ authenticateMcpRequest: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/scoped-db", () => ({ scopedDb: vi.fn() }));
+vi.mock("@/lib/rate-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
+  consumeRateLimit: vi.fn(),
+  enforceRateLimit: vi.fn(),
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/services/dashboard.service");
 vi.mock("@/services/settings.service");
@@ -37,6 +42,8 @@ vi.mock("@/actions/wallet", async () => {
 
 import { POST } from "@/app/api/mcp/route";
 import { authenticateMcpRequest } from "@/lib/mcp/auth";
+import { consumeRateLimit, enforceRateLimit, RateLimitError } from "@/lib/rate-limit";
+import { refreshAllPrices } from "@/services/price.service";
 import { getCashMovements, getWalletSummary } from "@/services/wallet.service";
 import { NextRequest } from "next/server";
 
@@ -76,6 +83,8 @@ async function callTool(name: string, args: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  vi.mocked(consumeRateLimit).mockResolvedValue({ allowed: true, retryAfterSec: 0 });
+  vi.mocked(enforceRateLimit).mockResolvedValue(undefined);
   vi.mocked(authenticateMcpRequest).mockResolvedValue({
     userId: "user-a",
     email: null,
@@ -93,6 +102,36 @@ describe("/api/mcp authentication", () => {
       'Bearer resource_metadata="https://app.example/.well-known/oauth-protected-resource/api/mcp", ' +
         'error="invalid_token", error_description="The access token is not valid"'
     );
+  });
+});
+
+describe("/api/mcp rate limiting", () => {
+  it("counts requests per authenticated user", async () => {
+    await POST(rpc("tools/list"));
+    expect(consumeRateLimit).toHaveBeenCalledWith("mcp", "user-a");
+  });
+
+  it("answers 429 with Retry-After over the limit", async () => {
+    vi.mocked(consumeRateLimit).mockResolvedValue({ allowed: false, retryAfterSec: 42 });
+    const response = await POST(rpc("tools/list"));
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("42");
+    const body = await response.json();
+    expect(body.error.message).toContain("42 seconds");
+  });
+
+  it("does not count requests that fail authentication", async () => {
+    vi.mocked(authenticateMcpRequest).mockResolvedValue(null);
+    await POST(rpc("tools/list"));
+    expect(consumeRateLimit).not.toHaveBeenCalled();
+  });
+
+  it("limits full price refreshes and reports it as a tool error", async () => {
+    vi.mocked(enforceRateLimit).mockRejectedValue(new RateLimitError(300));
+    const result = await callTool("refresh_prices", {});
+    expect(enforceRateLimit).toHaveBeenCalledWith("priceRefresh", "user-a");
+    expect(refreshAllPrices).not.toHaveBeenCalled();
+    expect(result).toEqual({ isError: true, text: "Too many requests. Try again in 5 minutes." });
   });
 });
 

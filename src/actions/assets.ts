@@ -7,6 +7,7 @@ import type { ActionResult } from "@/lib/action-utils";
 import type { AssetClass } from "@prisma/client";
 import { getUserId } from "@/lib/auth";
 import { refreshAssetPrice } from "@/services/price.service";
+import { consumeRateLimit, RateLimitError } from "@/lib/rate-limit";
 
 /**
  * Update a single asset's class (e.g. reclassify a STOCK as an ETF)
@@ -63,6 +64,15 @@ export async function refreshSingleAssetPrice(
 
     if (asset.manualPricing || !asset.ticker) {
       return { success: false, error: "Asset has no external pricing", code: "ASSET_NO_EXTERNAL_PRICING" };
+    }
+
+    const limit = await consumeRateLimit("assetPriceRefresh", userId);
+    if (!limit.allowed) {
+      return {
+        success: false,
+        error: new RateLimitError(limit.retryAfterSec).message,
+        code: "RATE_LIMITED",
+      };
     }
 
     const result = await refreshAssetPrice(userId, assetId, asset.ticker);

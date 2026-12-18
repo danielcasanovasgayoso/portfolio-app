@@ -10,6 +10,8 @@ import type { Locale } from "@/i18n/config";
 import { z } from "zod";
 import { encryptIfConfigured, decryptIfEncrypted } from "@/lib/crypto";
 import type { ErrorCode } from "@/lib/errors";
+import { encryptPlaintextSecrets } from "@/services/settings.service";
+import { consumeRateLimit, RateLimitError } from "@/lib/rate-limit";
 
 export interface SettingsData {
   eodhdApiKey: string | null;
@@ -28,6 +30,7 @@ export async function getSettings(): Promise<SettingsData> {
   const settings = await db.settings.findUnique({
     where: { userId },
   });
+  if (settings) await encryptPlaintextSecrets(userId, settings);
 
   if (!settings) {
     // Create default settings if none exist
@@ -546,6 +549,15 @@ export async function importPortfolioData(jsonData: string): Promise<{
 }> {
   try {
     const userId = await getUserId();
+
+    const limit = await consumeRateLimit("backupImport", userId);
+    if (!limit.allowed) {
+      return {
+        success: false,
+        error: new RateLimitError(limit.retryAfterSec).message,
+        code: "RATE_LIMITED",
+      };
+    }
 
     // Parse JSON
     let raw: unknown;
