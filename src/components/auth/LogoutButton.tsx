@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
+import { clearCachedUserData } from "@/lib/sw-cache";
 import { Button } from "@/components/ui/button";
 import { LogOut, Loader2 } from "lucide-react";
 
@@ -28,6 +29,7 @@ export function LogoutButton({
     try {
       const supabase = createClient();
       await supabase.auth.signOut();
+      await clearCachedUserData();
       router.push("/login");
       router.refresh();
     } catch (error) {

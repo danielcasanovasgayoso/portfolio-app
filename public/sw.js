@@ -1,7 +1,14 @@
 // Bump this on each deploy to clear stale caches
-const CACHE_VERSION = "2026-09-27a";
+const CACHE_VERSION = "2026-12-19a";
+// Content-hashed Next.js assets: no user data.
 const STATIC_CACHE = `portfolio-static-${CACHE_VERSION}`;
+// App shell needed offline (offline page, manifest, icon): no user data.
+const SHELL_CACHE = `portfolio-shell-${CACHE_VERSION}`;
+// Network-first copies of icons and the manifest. Versions before
+// 2026-12-19a also stored rendered pages here; the app clears every
+// "portfolio-app-*" cache on logout (src/lib/sw-cache.ts).
 const APP_CACHE = `portfolio-app-${CACHE_VERSION}`;
+const CURRENT_CACHES = [STATIC_CACHE, SHELL_CACHE, APP_CACHE];
 
 const PRECACHE_URLS = [
   "/offline.html",
@@ -13,7 +20,7 @@ const PRECACHE_URLS = [
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
-      .open(APP_CACHE)
+      .open(SHELL_CACHE)
       .then((cache) => cache.addAll(PRECACHE_URLS))
       .then(() => self.skipWaiting())
   );
@@ -27,7 +34,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== STATIC_CACHE && key !== APP_CACHE)
+            .filter((key) => !CURRENT_CACHES.includes(key))
             .map((key) => caches.delete(key))
         )
       )
@@ -73,9 +80,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first for navigation (HTML pages) with offline fallback
+  // Navigation (HTML pages): network only, with an offline fallback. Pages
+  // are never cached: they carry the signed-in user's financial data, which
+  // must not stay on the device after logout.
   if (request.mode === "navigate") {
-    event.respondWith(networkFirstNavigation(request));
+    event.respondWith(networkOnlyNavigation(request));
     return;
   }
 });
@@ -110,21 +119,10 @@ async function networkFirstWithCache(request, cacheName) {
   }
 }
 
-async function networkFirstNavigation(request) {
+async function networkOnlyNavigation(request) {
   try {
-    const response = await fetch(request);
-    // Cache successful navigations for offline access
-    if (response.ok) {
-      const cache = await caches.open(APP_CACHE);
-      cache.put(request, response.clone());
-    }
-    return response;
+    return await fetch(request);
   } catch {
-    // Try the cached version of this page first
-    const cached = await caches.match(request);
-    if (cached) return cached;
-
-    // Fall back to offline page
     const offlinePage = await caches.match("/offline.html");
     return (
       offlinePage ||
