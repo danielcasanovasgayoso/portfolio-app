@@ -22,7 +22,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { formatCurrency, formatShares } from "@/lib/formatters";
+import { useFormatters } from "@/lib/use-formatters";
 import { cancelImport } from "@/actions/import";
 import type { ImportBatchSummary, ImportPreviewItem } from "@/types/import";
 
@@ -43,6 +43,7 @@ export function ImportStepPreview({
   onBack,
   onCancel,
 }: ImportStepPreviewProps) {
+  const { formatCurrency, formatShares } = useFormatters();
   const t = useTranslations("import");
   const tCommon = useTranslations("common");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(

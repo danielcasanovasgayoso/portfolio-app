@@ -11,7 +11,7 @@ import {
   getWalletBalanceHistory,
 } from "@/services/wallet.service";
 import { requireAuth } from "@/lib/auth";
-import { formatCurrency } from "@/lib/formatters";
+import { getFormatters } from "@/lib/formatters.server";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default async function WalletPage() {
@@ -43,6 +43,7 @@ export default async function WalletPage() {
 }
 
 async function WalletContent({ userId }: { userId: string }) {
+  const { formatCurrency } = await getFormatters();
   const [summary, movements, history] = await Promise.all([
     getWalletSummary(userId),
     getCashMovements(userId),

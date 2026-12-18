@@ -11,7 +11,7 @@ import {
   getRealEstateEquityHistory,
 } from "@/services/real-estate.service";
 import { requireAuth } from "@/lib/auth";
-import { formatCurrency, formatPercent } from "@/lib/formatters";
+import { getFormatters } from "@/lib/formatters.server";
 import { RealEstateSkeleton } from "@/components/skeletons";
 import { cn } from "@/lib/utils";
 
@@ -47,6 +47,7 @@ export default async function RealEstatePage() {
 }
 
 async function RealEstateContent({ userId }: { userId: string }) {
+  const { formatCurrency, formatPercent } = await getFormatters();
   const [properties, summary, history] = await Promise.all([
     getProperties(userId),
     getRealEstateSummary(userId),

@@ -4,15 +4,14 @@ import { AssetCategorySelect } from "@/components/asset-detail/AssetCategorySele
 import { SubPageHeader } from "@/components/layout/PageHeader";
 import { getTranslations } from "next-intl/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getHoldingById, getAssetTransactions } from "@/services/portfolio.service";
-import { getPriceHistory } from "@/services/price.service";
 import {
-  formatCurrency,
-  formatPercent,
-  formatShares,
-  formatDate,
-  getGainClass,
-} from "@/lib/formatters";
+  getHoldingById,
+  getAssetTransactions,
+  getAssetPerformance,
+} from "@/services/portfolio.service";
+import { getPriceHistory } from "@/services/price.service";
+import { getGainClass } from "@/lib/formatters";
+import { getFormatters } from "@/lib/formatters.server";
 import { cn } from "@/lib/utils";
 import { PriceChart } from "@/components/charts";
 import { TransactionTimeline } from "@/components/asset-detail/TransactionTimeline";
@@ -26,6 +25,7 @@ interface AssetDetailPageProps {
 export default async function AssetDetailPage({
   params,
 }: AssetDetailPageProps) {
+  const { formatCurrency, formatPercent, formatShares, formatDate } = await getFormatters();
   const user = await requireAuth();
   const { id } = await params;
   const holding = await getHoldingById(user.id, id);
@@ -35,10 +35,15 @@ export default async function AssetDetailPage({
     notFound();
   }
 
-  // Fetch price history and transactions in parallel
-  const [priceHistory, transactions] = await Promise.all([
+  // Fetch price history, transactions and cash-flow metrics in parallel.
+  // Manual-pricing assets are valued at cost, so a return on them is noise.
+  const valuationDate = holding.priceDate ?? new Date().toISOString().split("T")[0];
+  const [priceHistory, transactions, assetPerformance] = await Promise.all([
     holding.assetId ? getPriceHistory(holding.assetId) : Promise.resolve([]),
     holding.assetId ? getAssetTransactions(user.id, holding.assetId) : Promise.resolve([]),
+    holding.assetId && !holding.manualPricing
+      ? getAssetPerformance(user.id, holding.assetId, holding.marketValue, valuationDate)
+      : Promise.resolve(null),
   ]);
 
   const gainClass = getGainClass(holding.gainLoss);
@@ -134,12 +139,60 @@ export default async function AssetDetailPage({
                     {formatPercent(holding.gainLossPercent)}
                   </span>
                 </div>
-                <div className="flex justify-between items-center py-2">
+                <div
+                  className={cn(
+                    "flex justify-between items-center py-2",
+                    assetPerformance && "border-b border-border"
+                  )}
+                >
                   <span className="text-muted-foreground">{t("shares")}</span>
                   <span className="font-semibold sensitive-amount">
                     {formatShares(holding.shares)}
                   </span>
                 </div>
+                {assetPerformance && (
+                  <>
+                    <div className="flex justify-between items-center py-2 border-b border-border">
+                      <span className="text-muted-foreground">{t("netInvested")}</span>
+                      <span className="font-semibold sensitive-amount">
+                        {formatCurrency(assetPerformance.netInvested)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center gap-4 py-2 border-b border-border">
+                      <span className="text-muted-foreground">
+                        {t("totalProfit")}
+                        <span className="block text-xs">{t("totalProfitHint")}</span>
+                      </span>
+                      <span
+                        className={cn(
+                          "font-semibold sensitive-amount",
+                          assetPerformance.profit >= 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-red-600 dark:text-red-400"
+                        )}
+                      >
+                        {assetPerformance.profit > 0 ? "+" : ""}
+                        {formatCurrency(assetPerformance.profit)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center py-2">
+                      <span className="text-muted-foreground">{t("annualReturn")}</span>
+                      <span
+                        className={cn(
+                          "font-semibold",
+                          (assetPerformance.mwr ?? 0) >= 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-red-600 dark:text-red-400"
+                        )}
+                      >
+                        {formatPercent(assetPerformance.mwr)}
+                        {assetPerformance.mwr !== null && assetPerformance.annualized
+                          ? ` ${t("perYear")}`
+                          : ""}
+                      </span>
+                    </div>
+                  </>
+                )}
               </>
             )}
           </CardContent>

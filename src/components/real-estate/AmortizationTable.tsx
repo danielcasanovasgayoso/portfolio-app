@@ -12,12 +12,13 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { formatCurrency, formatDate } from "@/lib/formatters";
+import { useFormatters } from "@/lib/use-formatters";
 import type { ScheduleRow } from "@/services/mortgage.service";
 
 const PER_PAGE = 12;
 
 export function AmortizationTable({ schedule }: { schedule: ScheduleRow[] }) {
+  const { formatCurrency, formatDate } = useFormatters();
   const t = useTranslations("realEstate");
 
   // Default to the page containing the first pending installment.

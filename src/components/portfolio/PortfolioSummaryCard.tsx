@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { formatCurrency, formatPercent } from "@/lib/formatters";
+import { useFormatters } from "@/lib/use-formatters";
 import type { CategoryTotal } from "@/types/portfolio";
 import { cn } from "@/lib/utils";
 import { ArrowDownRight, ArrowUpRight, ChevronRight } from "lucide-react";
@@ -16,6 +16,7 @@ interface PortfolioSummaryCardProps {
  * Investments only — wallet cash and real estate live in their own domains.
  */
 export function PortfolioSummaryCard({ totals }: PortfolioSummaryCardProps) {
+  const { formatCurrency, formatPercent } = useFormatters();
   const t = useTranslations("portfolio");
 
   if (!totals) {

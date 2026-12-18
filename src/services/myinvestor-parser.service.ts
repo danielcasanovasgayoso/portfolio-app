@@ -145,6 +145,14 @@ function extractFeesFromHtml(html: string): number {
   const $ = cheerio.load(html);
   const text = ($("body").text() || $("*").text() || html).toLowerCase();
 
+  // The emails lay fields out as a row of labels followed by a row of values
+  // ("Comisiones | Gastos | Tasas" then "1.01 EUR | 0.00 EUR | 0.00 EUR"), so
+  // the commission is the first amount after the "Comisiones" label.
+  const tableMatch = text.match(/comisiones[^\d]{0,2000}?([\d.,]+)\s*eur/);
+  if (tableMatch) {
+    return parseSpanishNumber(tableMatch[1]);
+  }
+
   const commissionPatterns = [
     /comisi[oó]n[:\s]*([\d.,]+)/i,
     /gastos[:\s]*([\d.,]+)/i,
@@ -299,20 +307,36 @@ function parsePensionContributionEmail(email: GmailEmail): ParsedTransaction[] {
   const $ = cheerio.load(email.body);
   const bodyText = $("body").text() || $("*").text() || email.body;
 
-  // Try to extract from subject
-  // Pattern: # DD/MM/YYYY # PLAN NAME # AMOUNT EUR
-  const subjectMatch = email.subject.match(/# (\d{2}\/\d{2}\/\d{4}) # (.+?) # ([\d.,]+) (\w+)/);
+  // Subject layouts:
+  //   # DD/MM/YYYY # APORTACION P.P. # PLAN NAME # TIT: 84.722 # PRE: 17.70 # 1500.00 EUR
+  //   # DD/MM/YYYY # PLAN NAME # 1500.00 EUR   (older)
+  const fullSubject = email.subject.match(
+    /# (\d{2}\/\d{2}\/\d{4}) # .+? # (.+?) # TIT: ([\d.,]+) # PRE: ([\d.,]+) # ([\d.,]+) (\w+)/
+  );
+  const shortSubject = fullSubject
+    ? null
+    : email.subject.match(/# (\d{2}\/\d{2}\/\d{4}) # (.+?) # ([\d.,]+) (\w+)/);
+  const subjectMatch = fullSubject ?? shortSubject;
 
   let date = email.date;
   let name = "Plan de Pensiones";
   let amount = 0;
   let currency = "EUR";
+  let subjectShares: number | null = null;
+  let subjectPrice: number | null = null;
 
-  if (subjectMatch) {
-    date = parseSpanishDate(subjectMatch[1]);
-    name = subjectMatch[2].trim();
-    amount = parseSpanishNumber(subjectMatch[3]);
-    currency = subjectMatch[4].toUpperCase();
+  if (fullSubject) {
+    date = parseSpanishDate(fullSubject[1]);
+    name = fullSubject[2].trim();
+    subjectShares = parseSpanishNumber(fullSubject[3]);
+    subjectPrice = parseSpanishNumber(fullSubject[4]);
+    amount = parseSpanishNumber(fullSubject[5]);
+    currency = fullSubject[6].toUpperCase();
+  } else if (shortSubject) {
+    date = parseSpanishDate(shortSubject[1]);
+    name = shortSubject[2].trim();
+    amount = parseSpanishNumber(shortSubject[3]);
+    currency = shortSubject[4].toUpperCase();
   } else {
     // Try to extract amount from body
     const amountMatch = bodyText.match(/importe[:\s]*([\d.,]+)/i) ||
@@ -339,16 +363,32 @@ function parsePensionContributionEmail(email: GmailEmail): ParsedTransaction[] {
     }
   }
 
-  // Extract shares (participaciones) and price from body
-  let shares = amount; // fallback: shares = amount (1:1)
+  // Units (participaciones) and price, most precise source first:
+  // 1. the detail table: a label row "Número de participaciones | Precio bruto
+  //    | Importe efectivo bruto" followed by the value row
+  // 2. the subject's TIT / PRE (price rounded to 2 decimals)
+  // 3. a label directly followed by its value
+  // 4. 1 unit per euro
+  let shares = amount;
   let pricePerShare = 1;
+  const tableMatch = bodyText.match(
+    /N[uú]mero\s*de\s*participaciones[^\d]*?Importe\s*efectivo\s*bruto[^\d]*([\d.,]+)[^\d]+([\d.,]+)\s*EUR/i
+  );
   const sharesMatch = bodyText.match(/[Nn][uú]mero\s*de\s*participaciones\s*([\d.,]+)/);
   const priceMatch = bodyText.match(/[Pp]recio\s*bruto\s*([\d.,]+)/);
-  if (sharesMatch) {
-    shares = parseSpanishNumber(sharesMatch[1]);
-  }
-  if (priceMatch) {
-    pricePerShare = parseSpanishNumber(priceMatch[1]);
+  if (tableMatch) {
+    shares = parseSpanishNumber(tableMatch[1]);
+    pricePerShare = parseSpanishNumber(tableMatch[2]);
+  } else if (subjectShares && subjectPrice) {
+    shares = subjectShares;
+    pricePerShare = subjectPrice;
+  } else {
+    if (sharesMatch) {
+      shares = parseSpanishNumber(sharesMatch[1]);
+    }
+    if (priceMatch) {
+      pricePerShare = parseSpanishNumber(priceMatch[1]);
+    }
   }
 
   // Extract date from body if not found in subject

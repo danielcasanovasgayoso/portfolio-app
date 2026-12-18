@@ -4,7 +4,20 @@
 import { db } from "@/lib/db";
 import { scopedDb } from "@/lib/scoped-db";
 import type { PortfolioSummary, Holding, CategoryTotal } from "@/types/portfolio";
-import type { Prisma, TransactionType } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
+import type { SeriesPoint } from "@/lib/series";
+import { computePortfolioHistory, type PortfolioHistoryPoint } from "./portfolio-history.calc";
+import {
+  PERFORMANCE_PERIODS,
+  benchmarkShadowValues,
+  computeAssetPerformance,
+  computeMonthlyPerformance,
+  computePeriodPerformance,
+  type AssetPerformance,
+  type MonthlyPerformance,
+  type PeriodPerformance,
+} from "./performance.calc";
+import { getBenchmarkSeries } from "./benchmark.service";
 
 /** Prisma return type for a holding with asset + latest price */
 type DbHoldingWithAsset = Prisma.HoldingGetPayload<{
@@ -165,20 +178,27 @@ export async function getAssetTransactions(userId: string, assetId: string) {
 }
 
 /**
- * Computes historical portfolio net worth from transaction history + price history.
- * Returns data points compatible with PriceChart: { date: string, close: number }[]
+ * Loads a user's transactions and prices and rebuilds the portfolio day by
+ * day (value, external flows, net invested). See computePortfolioHistory.
  */
-export async function getPortfolioValueHistory(
+export async function getPortfolioHistory(
   userId: string
-): Promise<{ date: string; close: number }[]> {
-  // 1. Fetch all data upfront (3 queries). Transactions and assets are
-  // user-scoped automatically; Price is a global table so it stays on the raw
-  // client and is scoped via its `asset` relation.
+): Promise<PortfolioHistoryPoint[]> {
+  // Transactions and assets are user-scoped automatically; Price is a global
+  // table so it stays on the raw client and is scoped via its `asset` relation.
   const sdb = scopedDb(userId);
   const [transactions, assets, prices] = await Promise.all([
     sdb.transaction.findMany({
-      orderBy: { date: "asc" },
-      select: { assetId: true, type: true, date: true, shares: true, totalAmount: true },
+      // Same order as the FIFO holding calculation.
+      orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+      select: {
+        assetId: true,
+        type: true,
+        date: true,
+        shares: true,
+        pricePerShare: true,
+        totalAmount: true,
+      },
     }),
     sdb.asset.findMany({
       select: { id: true, manualPricing: true },
@@ -192,119 +212,106 @@ export async function getPortfolioValueHistory(
     }),
   ]);
 
-  if (prices.length === 0) return [];
-
-  // 2. Build set of manual asset IDs (from ALL assets, not just current holdings)
-  const manualAssetIds = new Set<string>();
-  for (const a of assets) {
-    if (a.manualPricing) manualAssetIds.add(a.id);
-  }
-
-  // 3. Build prices by date: dateStr → Map<assetId, close>
-  const dateSet = new Set<string>();
-  const priceMap = new Map<string, Map<string, number>>();
-
-  for (const p of prices) {
-    const dateStr = p.date.toISOString().split("T")[0];
-    dateSet.add(dateStr);
-    if (!priceMap.has(dateStr)) {
-      priceMap.set(dateStr, new Map());
-    }
-    priceMap.get(dateStr)!.set(p.assetId, Number(p.close));
-  }
-
-  // 4. Pre-process transactions into a date-indexed structure. Transaction
-  // dates are also folded into the date grid so the series starts at the first
-  // transaction rather than the first price date — holdings held before any
-  // price exists are valued at cost basis (handled in step 5), which avoids a
-  // phantom vertical jump on the first day with price data.
-  type TxnEntry = { assetId: string; type: TransactionType; shares: number; totalAmount: number };
-  const txnsByDate = new Map<string, TxnEntry[]>();
-  for (const t of transactions) {
-    const dateStr = t.date.toISOString().split("T")[0];
-    dateSet.add(dateStr);
-    if (!txnsByDate.has(dateStr)) {
-      txnsByDate.set(dateStr, []);
-    }
-    txnsByDate.get(dateStr)!.push({
+  return computePortfolioHistory(
+    transactions.map((t) => ({
       assetId: t.assetId,
       type: t.type,
+      date: toDateString(t.date),
       shares: Number(t.shares),
+      pricePerShare: t.pricePerShare === null ? null : Number(t.pricePerShare),
       totalAmount: Number(t.totalAmount),
-    });
+    })),
+    prices.map((p) => ({
+      assetId: p.assetId,
+      date: toDateString(p.date),
+      close: Number(p.close),
+    })),
+    new Set(assets.filter((a) => a.manualPricing).map((a) => a.id))
+  );
+}
+
+/**
+ * Historical market value of the investments portfolio, as { date, close }
+ * points (the shape the evolution charts and the dashboard expect).
+ */
+export async function getPortfolioValueHistory(
+  userId: string
+): Promise<SeriesPoint[]> {
+  const history = await getPortfolioHistory(userId);
+  return history.map((p) => ({ date: p.date, close: p.close }));
+}
+
+export interface PortfolioPerformanceData {
+  /** Value, net invested and (when available) the benchmark shadow value. */
+  series: { date: string; close: number; invested: number; benchmark?: number }[];
+  /** Metrics per period, in PERFORMANCE_PERIODS order; periods with no data are left out. */
+  periods: PeriodPerformance[];
+  /** Market result of the last 12 months, oldest first. */
+  months: MonthlyPerformance[];
+  /** Display name of the benchmark, or null when it could not be loaded. */
+  benchmarkName: string | null;
+}
+
+/**
+ * Value history plus return metrics (TWR, XIRR, profit) for YTD, the last
+ * year and since the start, compared with the benchmark when it loads.
+ */
+export async function getPortfolioPerformance(
+  userId: string
+): Promise<PortfolioPerformanceData> {
+  const history = await getPortfolioHistory(userId);
+  if (history.length === 0) {
+    return { series: [], periods: [], months: [], benchmarkName: null };
   }
 
-  const sortedDates = Array.from(dateSet).sort();
+  const benchmark = await getBenchmarkSeries(userId, history[0].date);
+  const today = toDateString(new Date());
+  const shadow = benchmark ? benchmarkShadowValues(history, benchmark.series) : [];
 
-  // 5. Walk through dates computing portfolio value
-  const sharesMap = new Map<string, number>(); // assetId → cumulative shares
-  const costBasisMap = new Map<string, number>(); // assetId → historical costBasis
-  const lastKnownPrice = new Map<string, number>(); // assetId → last known close
-  let inTransit = 0; // Tracks value between TRANSFER_OUT and TRANSFER_IN
-  const result: { date: string; close: number }[] = [];
+  const periods = PERFORMANCE_PERIODS.map((period) =>
+    computePeriodPerformance(history, period, today, benchmark?.series ?? null)
+  ).filter((p): p is PeriodPerformance => p !== null);
 
-  // Collect all txn dates <= current price date
-  const allTxnDates = Array.from(txnsByDate.keys()).sort();
-  let txnDateIdx = 0;
+  return {
+    series: history.map((p, i) => ({
+      date: p.date,
+      close: p.close,
+      invested: p.invested,
+      ...(shadow.length > 0 ? { benchmark: shadow[i] } : {}),
+    })),
+    periods,
+    months: computeMonthlyPerformance(history),
+    benchmarkName: benchmark?.name ?? null,
+  };
+}
 
-  for (const dateStr of sortedDates) {
-    // Apply all transactions up to and including this date
-    while (txnDateIdx < allTxnDates.length && allTxnDates[txnDateIdx] <= dateStr) {
-      const dayTxns = txnsByDate.get(allTxnDates[txnDateIdx])!;
-      for (const txn of dayTxns) {
-        const currentShares = sharesMap.get(txn.assetId) || 0;
-        const currentCost = costBasisMap.get(txn.assetId) || 0;
-        if (txn.type === "BUY" || txn.type === "TRANSFER_IN") {
-          sharesMap.set(txn.assetId, currentShares + txn.shares);
-          costBasisMap.set(txn.assetId, currentCost + txn.totalAmount);
-          if (txn.type === "TRANSFER_IN") {
-            inTransit = Math.max(0, inTransit - txn.totalAmount);
-          }
-        } else if (txn.type === "SELL" || txn.type === "TRANSFER_OUT") {
-          const avgCost = currentShares > 0 ? currentCost / currentShares : 0;
-          const newShares = currentShares - txn.shares;
-          sharesMap.set(txn.assetId, newShares);
-          costBasisMap.set(txn.assetId, newShares > 0 ? newShares * avgCost : 0);
-          if (txn.type === "TRANSFER_OUT") {
-            inTransit += txn.totalAmount;
-          }
-        }
-        // DIVIDEND and FEE don't change shares
-      }
-      txnDateIdx++;
-    }
+/**
+ * Cash-flow metrics for one asset: profit including sales, dividends and
+ * fees, and its money-weighted return since the first transaction.
+ */
+export async function getAssetPerformance(
+  userId: string,
+  assetId: string,
+  marketValue: number,
+  valuationDate: string
+): Promise<AssetPerformance | null> {
+  const transactions = await scopedDb(userId).transaction.findMany({
+    where: { assetId },
+    orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+    select: { type: true, date: true, totalAmount: true },
+  });
 
-    // Update last known prices for this date
-    const dayPrices = priceMap.get(dateStr);
-    if (dayPrices) {
-      for (const [assetId, close] of dayPrices) {
-        lastKnownPrice.set(assetId, close);
-      }
-    }
+  return computeAssetPerformance(
+    transactions.map((t) => ({
+      type: t.type,
+      date: toDateString(t.date),
+      totalAmount: Number(t.totalAmount),
+    })),
+    marketValue,
+    valuationDate
+  );
+}
 
-    // Compute portfolio value
-    let totalValue = 0;
-    for (const [assetId, shares] of sharesMap) {
-      if (shares <= 0) continue;
-      if (manualAssetIds.has(assetId)) {
-        // Manual assets: use historical costBasis
-        totalValue += costBasisMap.get(assetId) ?? 0;
-      } else {
-        const price = lastKnownPrice.get(assetId);
-        if (price) {
-          totalValue += shares * price;
-        } else {
-          // No price data yet for this asset — use historical costBasis as fallback
-          totalValue += costBasisMap.get(assetId) ?? 0;
-        }
-      }
-    }
-
-    // Include in-transit value from pending transfers
-    totalValue += inTransit;
-
-    result.push({ date: dateStr, close: Math.round(totalValue * 100) / 100 });
-  }
-
-  return result;
+function toDateString(date: Date): string {
+  return date.toISOString().split("T")[0];
 }

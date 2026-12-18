@@ -1,5 +1,5 @@
 import { useTranslations } from "next-intl";
-import { formatCurrency } from "@/lib/formatters";
+import { useFormatters } from "@/lib/use-formatters";
 
 /** One holding's slice of the portfolio, by market value. */
 export interface AllocationItem {
@@ -22,6 +22,7 @@ interface AllocationBreakdownProps {
  * Makes relative sizing — e.g. an oversized cash position — scannable instantly.
  */
 export function AllocationBreakdown({ items }: AllocationBreakdownProps) {
+  const { formatCurrency } = useFormatters();
   const t = useTranslations("portfolio");
 
   const total = items.reduce((sum, i) => sum + i.value, 0);
