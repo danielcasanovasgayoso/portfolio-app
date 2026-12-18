@@ -8,12 +8,11 @@ import { Loader2 } from "lucide-react";
 import { AUTH_NEXT_COOKIE, safeNextPath } from "@/lib/safe-redirect";
 
 interface GoogleButtonProps {
-  mode?: "signin" | "signup";
   /** Where to go after signing in (?next= on the login page). */
   next?: string;
 }
 
-export function GoogleButton({ mode = "signin", next }: GoogleButtonProps) {
+export function GoogleButton({ next }: GoogleButtonProps) {
   const t = useTranslations("auth");
   const [isLoading, setIsLoading] = useState(false);
 
@@ -71,7 +70,7 @@ export function GoogleButton({ mode = "signin", next }: GoogleButtonProps) {
           />
         </svg>
       )}
-      {mode === "signin" ? t("signInWithGoogle") : t("signUpWithGoogle")}
+      {t("signInWithGoogle")}
     </Button>
   );
 }
