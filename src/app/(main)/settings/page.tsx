@@ -1,6 +1,8 @@
 import { Suspense } from "react";
+import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import {
+  Bot,
   Database,
   Download,
   EyeOff,
@@ -20,6 +22,7 @@ import { PrivacyToggle } from "@/components/portfolio";
 import { DatabaseReset } from "@/components/settings/DatabaseReset";
 import { ExportData } from "@/components/settings/ExportData";
 import { ImportData } from "@/components/settings/ImportData";
+import { McpAccess } from "@/components/settings/McpAccess";
 import { PageHeader } from "@/components/layout/PageHeader";
 import {
   SettingRow,
@@ -27,6 +30,9 @@ import {
 } from "@/components/settings/SettingRow";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { getSettings } from "@/actions/settings";
+import { listApiTokens } from "@/actions/api-tokens";
+import { listOAuthGrants } from "@/actions/oauth";
+import { mcpResourceUrl } from "@/lib/mcp/oauth-metadata";
 import { requireAuth } from "@/lib/auth";
 import { defaultBenchmark, getBenchmarkOptions } from "@/services/benchmark.service";
 
@@ -59,10 +65,13 @@ export default async function SettingsPage() {
 }
 
 async function SettingsContent({ userId }: { userId: string }) {
-  const [settings, benchmarkOptions, t] = await Promise.all([
+  const [settings, benchmarkOptions, t, apiTokens, oauthGrants, origin] = await Promise.all([
     getSettings(),
     getBenchmarkOptions(userId),
     getTranslations("settings"),
+    listApiTokens(),
+    listOAuthGrants(),
+    requestOrigin(),
   ]);
 
   return (
@@ -111,6 +120,16 @@ async function SettingsContent({ userId }: { userId: string }) {
         />
       </SettingSection>
 
+      <SettingSection title={t("mcpSection")}>
+        <SettingRow icon={Bot} label={t("mcpTitle")} description={t("mcpDesc")}>
+          <McpAccess
+            serverUrl={mcpResourceUrl(origin)}
+            tokens={apiTokens}
+            grants={oauthGrants.available ? oauthGrants.grants : null}
+          />
+        </SettingRow>
+      </SettingSection>
+
       <SettingSection title={t("data")}>
         <SettingRow
           icon={Download}
@@ -136,6 +155,15 @@ async function SettingsContent({ userId }: { userId: string }) {
       </SettingSection>
     </>
   );
+}
+
+/** Public origin of this deployment, as the browser reached it. */
+async function requestOrigin(): Promise<string> {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto =
+    h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${host}`;
 }
 
 function SettingsContentSkeleton() {

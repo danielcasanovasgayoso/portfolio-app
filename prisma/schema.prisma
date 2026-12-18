@@ -382,3 +382,23 @@ model Settings {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+// ─────────────────────────────────────────────────────────────
+// Cross-cutting: MCP access tokens
+// ─────────────────────────────────────────────────────────────
+
+// Personal access token for the MCP endpoint (/api/mcp). Only the SHA-256 hash
+// of the token is stored; the plaintext is shown once, when it is created.
+model ApiToken {
+  id          String    @id @default(cuid())
+  userId      String // Supabase auth user ID
+  name        String
+  tokenHash   String    @unique
+  // First characters of the token, to tell tokens apart in the settings list.
+  tokenPrefix String
+  lastUsedAt  DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}

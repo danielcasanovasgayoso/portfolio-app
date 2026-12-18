@@ -5,12 +5,15 @@ import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
+import { AUTH_NEXT_COOKIE, safeNextPath } from "@/lib/safe-redirect";
 
 interface GoogleButtonProps {
   mode?: "signin" | "signup";
+  /** Where to go after signing in (?next= on the login page). */
+  next?: string;
 }
 
-export function GoogleButton({ mode = "signin" }: GoogleButtonProps) {
+export function GoogleButton({ mode = "signin", next }: GoogleButtonProps) {
   const t = useTranslations("auth");
   const [isLoading, setIsLoading] = useState(false);
 
@@ -18,6 +21,13 @@ export function GoogleButton({ mode = "signin" }: GoogleButtonProps) {
     setIsLoading(true);
 
     try {
+      // Kept in a cookie rather than in redirectTo, which must match the
+      // redirect URLs allowed in Supabase exactly.
+      const target = safeNextPath(next, "");
+      document.cookie = target
+        ? `${AUTH_NEXT_COOKIE}=${encodeURIComponent(target)}; path=/; max-age=600; samesite=lax`
+        : `${AUTH_NEXT_COOKIE}=; path=/; max-age=0`;
+
       const supabase = createClient();
       await supabase.auth.signInWithOAuth({
         provider: "google",

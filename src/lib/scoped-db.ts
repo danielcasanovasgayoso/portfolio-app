@@ -33,6 +33,7 @@ export const USER_SCOPED_MODELS = new Set<string>([
   "PropertyValuation",
   "Mortgage",
   "PartialAmortization",
+  "ApiToken",
 ]);
 
 /** Operations whose `where` is a filter we can safely AND a `userId` into. */

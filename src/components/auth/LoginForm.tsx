@@ -8,10 +8,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2 } from "lucide-react";
+import { safeNextPath } from "@/lib/safe-redirect";
 
-export function LoginForm() {
+interface LoginFormProps {
+  /** Where to go after signing in (?next= on the login page). */
+  next?: string;
+}
+
+export function LoginForm({ next: requestedNext }: LoginFormProps) {
   const t = useTranslations("auth");
   const router = useRouter();
+  const next = safeNextPath(requestedNext, "/investments");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +41,7 @@ export function LoginForm() {
         return;
       }
 
-      router.push("/investments");
+      router.push(next);
       router.refresh();
     } catch {
       setError(t("unexpectedError"));
