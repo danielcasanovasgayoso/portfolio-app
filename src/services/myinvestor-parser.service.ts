@@ -458,6 +458,40 @@ function parseDividendEmail(email: GmailEmail): ParsedTransaction[] {
 /**
  * Main parser function - parses a single email
  */
+// Invisible and control characters: line breaks, zero-width characters and
+// bidirectional overrides can hide or reorder text from the person reviewing
+// an import.
+const UNSAFE_TEXT_CHARS =
+  /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g;
+
+/**
+ * Normalizes free text taken from an email (asset names, references) before
+ * it is stored or shown to people and to MCP clients: drops control and
+ * invisible characters, collapses whitespace and caps the length. Email text
+ * is untrusted input; a short single line leaves little room for instructions
+ * aimed at an AI assistant that reads the import.
+ */
+export function sanitizeExtractedText(value: string, maxLength: number): string {
+  const clean = value.replace(UNSAFE_TEXT_CHARS, " ").replace(/\s+/g, " ").trim();
+  return clean.length > maxLength ? `${clean.slice(0, maxLength - 1).trimEnd()}…` : clean;
+}
+
+const MAX_NAME_LENGTH = 120;
+const MAX_REFERENCE_LENGTH = 64;
+const MAX_CURRENCY_LENGTH = 10;
+
+function sanitizeParsedTransaction(tx: ParsedTransaction): ParsedTransaction {
+  return {
+    ...tx,
+    name: sanitizeExtractedText(tx.name, MAX_NAME_LENGTH) || tx.isin,
+    currency: sanitizeExtractedText(tx.currency, MAX_CURRENCY_LENGTH) || "EUR",
+    reference:
+      tx.reference !== undefined
+        ? sanitizeExtractedText(tx.reference, MAX_REFERENCE_LENGTH) || undefined
+        : undefined,
+  };
+}
+
 export function parseMyInvestorEmail(email: GmailEmail): ParsedEmail {
   const emailType = classifyEmail(email.subject);
   const skipCheck = shouldSkipEmail(email.subject);
@@ -528,6 +562,7 @@ export function parseMyInvestorEmail(email: GmailEmail): ParsedEmail {
     result.parseErrors?.push(`Parse error: ${error instanceof Error ? error.message : String(error)}`);
   }
 
+  result.transactions = result.transactions.map(sanitizeParsedTransaction);
   return result;
 }
 
