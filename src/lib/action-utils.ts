@@ -42,12 +42,12 @@ export function withAction<T, A extends unknown[]>(
         };
       }
 
-      const message = getErrorMessage(error);
-      console.error(`Action error: ${message}`, error);
+      // Unexpected errors can carry internal details: log them, send the fallback.
+      console.error(`Action error: ${getErrorMessage(error)}`, error);
 
       return {
         success: false,
-        error: message || fallbackMessage,
+        error: fallbackMessage,
       };
     }
   };

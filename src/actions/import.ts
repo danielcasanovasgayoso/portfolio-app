@@ -1,5 +1,6 @@
 "use server";
 
+import { clientErrorMessage } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -40,7 +41,7 @@ export async function checkGmailConnection(): Promise<
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to check Gmail connection",
+      error: clientErrorMessage(error, "Failed to check Gmail connection"),
     };
   }
 }
@@ -66,7 +67,7 @@ export async function disconnectGmail(): Promise<ActionResult<void>> {
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to disconnect Gmail",
+      error: clientErrorMessage(error, "Failed to disconnect Gmail"),
     };
   }
 }
@@ -183,7 +184,7 @@ export async function fetchGmailTransactions(options?: {
     );
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to fetch transactions",
+      error: clientErrorMessage(error, "Failed to fetch transactions"),
     };
   }
 }
@@ -210,7 +211,7 @@ export async function getImportPreview(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to get preview",
+      error: clientErrorMessage(error, "Failed to get preview"),
     };
   }
 }
@@ -276,11 +277,8 @@ export async function confirmImport(
         });
         isinToAsset.set(isin, asset);
       } catch (error) {
-        errors.push(
-          `Failed to create asset ${isin}: ${
-            error instanceof Error ? error.message : String(error)
-          }`
-        );
+        console.error(`Failed to create asset ${isin}:`, error);
+        errors.push(`Failed to create asset ${isin}`);
       }
     }
 
@@ -313,11 +311,8 @@ export async function confirmImport(
         affectedAssetIds.add(asset.id);
         importedCount++;
       } catch (error) {
-        errors.push(
-          `Failed to import ${item.transaction.name}: ${
-            error instanceof Error ? error.message : String(error)
-          }`
-        );
+        console.error(`Failed to import ${item.transaction.name}:`, error);
+        errors.push(`Failed to import ${item.transaction.name}`);
       }
     }
 
@@ -375,7 +370,7 @@ export async function confirmImport(
 
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to import transactions",
+      error: clientErrorMessage(error, "Failed to import transactions"),
     };
   }
 }
@@ -405,7 +400,7 @@ export async function cancelImport(batchId: string): Promise<ActionResult<void>>
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to cancel import",
+      error: clientErrorMessage(error, "Failed to cancel import"),
     };
   }
 }

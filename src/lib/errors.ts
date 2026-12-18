@@ -2,6 +2,8 @@
  * Custom error classes for better error handling and debugging
  */
 
+import { ZodError } from "zod";
+
 export type ErrorCode =
   | "VALIDATION_ERROR"
   | "NOT_FOUND"
@@ -100,4 +102,36 @@ export function getErrorMessage(error: unknown): string {
     return error;
   }
   return "An unexpected error occurred";
+}
+
+/**
+ * Message that is safe to send to a client for `error`. AppError messages and
+ * validation issues are written for people; any other error (database,
+ * network, crypto, third-party API) may carry internal details such as SQL,
+ * table names or upstream responses, so the client gets `fallback` and the
+ * caller logs the original.
+ */
+export function clientErrorMessage(error: unknown, fallback: string): string {
+  if (isAppError(error)) return error.message;
+  if (error instanceof ZodError) {
+    const issue = error.issues[0];
+    return issue ? `${issue.path.join(".")}: ${issue.message}` : "Validation failed";
+  }
+  return fallback;
+}
+
+/** Thrown when a request has no authenticated user. */
+export class UnauthorizedError extends AppError {
+  constructor(message = "Not authenticated") {
+    super(message, "UNAUTHORIZED", 401);
+    this.name = "UnauthorizedError";
+  }
+}
+
+/** Thrown when a record does not exist or does not belong to the user. */
+export class NotFoundError extends AppError {
+  constructor(message: string) {
+    super(message, "NOT_FOUND", 404);
+    this.name = "NotFoundError";
+  }
 }

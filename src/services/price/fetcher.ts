@@ -1,4 +1,5 @@
 import { scopedDb } from "@/lib/scoped-db";
+import { clientErrorMessage } from "@/lib/errors";
 import {
   fetchHistoricalPrices,
   fetchRealTimePrice,
@@ -20,6 +21,16 @@ import {
 } from "./internal";
 import { getCachedPrices } from "./cache";
 import { resolveAssetTicker } from "./ticker-resolver";
+
+/**
+ * Error text for price results, which reach the UI and MCP clients: price
+ * provider errors (AppError) are kept, anything else is logged and replaced.
+ */
+function priceErrorMessage(error: unknown): string {
+  const message = clientErrorMessage(error, "Price update failed");
+  if (message === "Price update failed") console.error("[prices]", error);
+  return message;
+}
 
 export async function refreshAssetPrice(
   userId: string,
@@ -95,8 +106,7 @@ export async function refreshAssetPrice(
 
     return { ticker, success: true, price: latestPrice.close };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return { ticker, success: false, error: message };
+    return { ticker, success: false, error: priceErrorMessage(error) };
   }
 }
 
@@ -173,7 +183,7 @@ export async function refreshAllPrices(
       results.push({ ticker, success: true, price: Number(price) });
       fromCache++;
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
+      const msg = priceErrorMessage(error);
       results.push({ ticker, success: false, error: msg });
       errors.push(`${ticker}: ${msg}`);
     }
@@ -206,7 +216,7 @@ export async function refreshAllPrices(
           apiKey: settings.eodhdApiKey,
         });
       } catch (error) {
-        const msg = error instanceof Error ? error.message : String(error);
+        const msg = priceErrorMessage(error);
         errors.push(`Batch fetch failed: ${msg}`);
         for (const t of stockTickerSet) eodFallbackSet.add(t);
       }
@@ -241,7 +251,7 @@ export async function refreshAllPrices(
         results.push({ ticker, success: true, price: price.close });
         onAssetDone?.({ type: "price_updated", assetId, ticker });
       } catch (error) {
-        const msg = error instanceof Error ? error.message : String(error);
+        const msg = priceErrorMessage(error);
         results.push({ ticker, success: false, error: msg });
         errors.push(`${ticker}: ${msg}`);
         onAssetDone?.({ type: "price_error", assetId, ticker, error: msg });
@@ -300,10 +310,7 @@ export async function refreshAllPrices(
           results.push({ ticker, success: true, price: result.value.price });
           onAssetDone?.({ type: "price_updated", assetId, ticker });
         } else {
-          const msg =
-            result.reason instanceof Error
-              ? result.reason.message
-              : String(result.reason);
+          const msg = priceErrorMessage(result.reason);
           results.push({ ticker, success: false, error: msg });
           errors.push(`${ticker}: ${msg}`);
           onAssetDone?.({ type: "price_error", assetId, ticker, error: msg });

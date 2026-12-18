@@ -1,13 +1,14 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { getAuthUrl, GMAIL_OAUTH_STATE_COOKIE } from "@/lib/gmail";
 import { getUserId } from "@/lib/auth";
+import { UnauthorizedError } from "@/lib/errors";
 
 /**
  * GET /api/auth/gmail
  * Initiates Gmail OAuth flow by redirecting to Google's consent screen
  * Requires authenticated user
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     // Verify user is authenticated
     await getUserId();
@@ -39,8 +40,8 @@ export async function GET() {
     return response;
   } catch (error) {
     // Check if it's an auth error
-    if (error instanceof Error && error.message === "Not authenticated") {
-      return NextResponse.redirect("/login");
+    if (error instanceof UnauthorizedError) {
+      return NextResponse.redirect(new URL("/login", request.url));
     }
 
     console.error("Failed to generate Gmail auth URL:", error);

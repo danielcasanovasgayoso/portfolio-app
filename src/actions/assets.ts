@@ -1,5 +1,6 @@
 "use server";
 
+import { clientErrorMessage } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { scopedDb } from "@/lib/scoped-db";
@@ -44,7 +45,7 @@ export async function updateAssetCategory(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to update asset category",
+      error: clientErrorMessage(error, "Failed to update asset category"),
     };
   }
 }
@@ -94,7 +95,7 @@ export async function refreshSingleAssetPrice(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to refresh asset price",
+      error: clientErrorMessage(error, "Failed to refresh asset price"),
     };
   }
 }

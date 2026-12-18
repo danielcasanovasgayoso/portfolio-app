@@ -1,5 +1,6 @@
 "use server";
 
+import { clientErrorMessage } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { Decimal } from "@prisma/client/runtime/client";
 import { scopedDb } from "@/lib/scoped-db";
@@ -51,7 +52,7 @@ export async function createCashMovement(
     console.error("Failed to create cash movement:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to create movement",
+      error: clientErrorMessage(error, "Failed to create movement"),
       code: "OPERATION_FAILED",
     };
   }
@@ -89,7 +90,7 @@ export async function updateCashMovement(
     console.error("Failed to update cash movement:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to update movement",
+      error: clientErrorMessage(error, "Failed to update movement"),
       code: "OPERATION_FAILED",
     };
   }
@@ -117,7 +118,7 @@ export async function deleteCashMovement(
     console.error("Failed to delete cash movement:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to delete movement",
+      error: clientErrorMessage(error, "Failed to delete movement"),
       code: "OPERATION_FAILED",
     };
   }

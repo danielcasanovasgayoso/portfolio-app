@@ -14,6 +14,7 @@ import type {
 import { runAsUser, type AuthUser } from "@/lib/auth";
 import type { ActionResult } from "@/lib/action-utils";
 import { RateLimitError } from "@/lib/rate-limit";
+import { clientErrorMessage } from "@/lib/errors";
 
 /** Error whose message is meant for the model (bad input, not found, ...). */
 export class ToolError extends Error {}
@@ -79,9 +80,7 @@ export function defineTool<S extends ObjectSchema>(
         );
       }
       console.error(`[mcp] Tool ${name} failed:`, error);
-      return errorResult(
-        `${name} failed: ${error instanceof Error ? error.message : String(error)}`
-      );
+      return errorResult(clientErrorMessage(error, `${name} failed because of an internal error.`));
     }
   });
 }

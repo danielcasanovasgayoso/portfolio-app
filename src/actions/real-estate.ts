@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { scopedDb } from "@/lib/scoped-db";
 import { getUserId } from "@/lib/auth";
 import type { ActionResult } from "@/lib/action-utils";
+import { clientErrorMessage, NotFoundError } from "@/lib/errors";
 import {
   PropertyInputSchema,
   MortgageInputSchema,
@@ -23,12 +24,13 @@ function fail(error: unknown, fallback: string): ActionResult<never> {
       code: "VALIDATION_ERROR",
     };
   }
-  return { success: false, error: error instanceof Error ? error.message : fallback };
+  console.error(fallback, error);
+  return { success: false, error: clientErrorMessage(error, fallback) };
 }
 
 async function ensurePropertyOwnership(userId: string, propertyId: string) {
   const property = await scopedDb(userId).property.findFirst({ where: { id: propertyId } });
-  if (!property) throw new Error("Property not found");
+  if (!property) throw new NotFoundError("Property not found");
   return property;
 }
 
