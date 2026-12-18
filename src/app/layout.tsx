@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Bricolage_Grotesque, JetBrains_Mono } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import { ServiceWorkerRegistrar } from "@/components/ServiceWorkerRegistrar";
 import { Toaster } from "@/components/Toaster";
+import { NONCE_HEADER } from "@/lib/csp";
 import "./globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -55,6 +57,8 @@ export default async function RootLayout({
 }>) {
   const locale = await getLocale();
   const messages = await getMessages();
+  // Set by the middleware; the CSP only lets scripts with this nonce run.
+  const nonce = (await headers()).get(NONCE_HEADER) ?? undefined;
 
   return (
     <html
@@ -64,6 +68,7 @@ export default async function RootLayout({
     >
       <head>
         <script
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=localStorage.getItem('theme')||'system';var d=t==='system'?window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light':t;document.documentElement.classList.add(d);if(localStorage.getItem('privacy-blur')==='1'){document.documentElement.classList.add('privacy-blur')}}catch(e){}})()`,
           }}

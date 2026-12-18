@@ -66,9 +66,7 @@
     }
     button:active { opacity: 0.8; }
   </style>
-  <script>
-    (function(){try{var t=localStorage.getItem('theme')||'system';var d=t==='system'?window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light':t;document.documentElement.classList.add(d)}catch(e){}})()
-  </script>
+  <script src="/offline.js"></script>
 </head>
 <body>
   <div class="container">
@@ -83,7 +81,7 @@
     </svg>
     <h1>You're offline</h1>
     <p>Check your internet connection and try again.</p>
-    <button onclick="window.location.reload()">Retry</button>
+    <button id="retry" type="button">Retry</button>
   </div>
 </body>
 </html>

@@ -1,11 +1,21 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { buildContentSecurityPolicy, createNonce, NONCE_HEADER } from "@/lib/csp";
 
 /**
  * Updates the Supabase session in middleware
  * This refreshes the session token and sets cookies on each request
  */
 export async function updateSession(request: NextRequest) {
+  // Per-request CSP nonce. Set on the request so Next.js tags its scripts
+  // with it and the root layout can read it, and on the response so the
+  // browser enforces it. Every NextResponse.next({ request }) below forwards
+  // these request headers.
+  const nonce = createNonce();
+  const csp = buildContentSecurityPolicy(nonce);
+  request.headers.set(NONCE_HEADER, nonce);
+  request.headers.set("content-security-policy", csp);
+
   let supabaseResponse = NextResponse.next({
     request,
   });
@@ -72,5 +82,6 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  supabaseResponse.headers.set("Content-Security-Policy", csp);
   return supabaseResponse;
 }
