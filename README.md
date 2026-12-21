@@ -21,9 +21,10 @@ A personal net-worth tracker built with Next.js, organized in **three isolated d
 ## Features
 
 - **Summary** — Total net worth aggregated read-only across the three domains, with a combined evolution chart and per-domain breakdown. Choose which domains count towards the total (stored per device)
-- **Wallet** — Cash deposits and withdrawals as a standalone domain: available balance, balance evolution and movement history
-- **Investments** — Holdings grouped by asset class (Funds, ETFs, Stocks, Pension Plans), per-asset gain/loss and weight, FIFO cost accounting. The app opens here
-- **Performance** — Money-weighted (XIRR) and time-weighted (TWR) returns and period profit for YTD, 1Y and all time, compared against a benchmark (MSCI World by default, or one of your own funds)
+- **Wallet** — Cash deposits and withdrawals as a standalone domain: available balance, balance evolution and movement history. Movements dated in the future are listed as scheduled and count from their date
+- **Investments** — Holdings grouped by asset class (Funds, ETFs, Stocks, Pension Plans), per-asset gain/loss and weight, FIFO cost basis that follows fund transfers (traspasos). The app opens here
+- **Performance** — Money-weighted (XIRR) and time-weighted (TWR) returns and period profit for YTD, 1Y and all time, compared against a benchmark (MSCI World by default, or one of your own funds). A period without benchmark prices shows none
+- **Taxes** — Gains realized per year, unrealized gain and the Spanish savings tax they would carry, plus a sale simulator. An estimate; pension plans are left out
 - **Asset detail view** — Market value, shares, cost basis, asset-class reclassification, and interactive price history chart
 - **Transaction management** — Full CRUD with filtering by type (Buy, Sell, Transfer In/Out, Dividend, Fee), asset, and date range
 - **Real estate** — Properties with manual valuations, ownership splits and French-system mortgage amortization (incl. partial repayments)
@@ -138,7 +139,7 @@ src/
 ├── components/     # React components (shadcn/ui based), grouped per domain
 ├── i18n/           # next-intl config + message files (en/es)
 ├── lib/            # Shared utilities (auth, DB client, crypto, CSP, rate limiting, validators, MCP)
-├── services/       # Domain logic (wallet, holdings FIFO, prices, performance, real estate, dashboard)
+├── services/       # Domain logic (wallet, holdings, tax lots, prices, performance, real estate, dashboard)
 ├── middleware.ts   # Session refresh, auth redirects, per-request CSP nonce
 └── types/          # Shared TypeScript types
 ```

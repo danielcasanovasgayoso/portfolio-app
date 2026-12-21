@@ -25,8 +25,9 @@ export default function InvestmentsLoading() {
 
         {/* Quick links row */}
         <div className="px-4 md:px-8 mb-6 flex gap-3">
-          <Skeleton className="h-12 flex-1 rounded-xl" />
-          <Skeleton className="h-12 flex-1 rounded-xl" />
+          <Skeleton className="h-16 sm:h-12 flex-1 rounded-xl" />
+          <Skeleton className="h-16 sm:h-12 flex-1 rounded-xl" />
+          <Skeleton className="h-16 sm:h-12 flex-1 rounded-xl" />
         </div>
 
         <div className="px-4 md:px-8 mb-12">
