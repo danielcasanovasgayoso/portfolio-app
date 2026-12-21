@@ -1,6 +1,9 @@
 // Wallet domain: cash deposits and withdrawals.
 // Single source of truth for available cash. This service never touches the
 // investments or real-estate domains.
+//
+// Movements dated in the future are scheduled: they are listed, but do not
+// count towards the balance or its history until their date arrives.
 
 import { scopedDb } from "@/lib/scoped-db";
 import type { SeriesPoint } from "@/lib/series";
@@ -9,7 +12,10 @@ export interface WalletSummary {
   balance: number;
   totalDeposits: number;
   totalWithdrawals: number;
+  /** All movements, scheduled ones included. */
   movementsCount: number;
+  /** Net amount of the movements dated after today. */
+  scheduledAmount: number;
   lastMovementDate: string | null; // YYYY-MM-DD
 }
 
@@ -20,24 +26,42 @@ export interface SerializedCashMovement {
   amount: number;
   note: string | null;
   createdAt: string;
+  /** Dated after today, so not in the balance yet. */
+  isScheduled: boolean;
+}
+
+/** Movement dates are stored as UTC midnight, so "today" is the UTC day. */
+function startOfToday(): Date {
+  return new Date(`${new Date().toISOString().split("T")[0]}T00:00:00Z`);
+}
+
+/** Whether a movement is dated after today and so not in the balance yet. */
+export function isScheduled(date: Date): boolean {
+  return date > startOfToday();
 }
 
 /**
- * Current balance and lifetime totals. Balance = deposits − withdrawals.
+ * Balance and totals as of today. Balance = deposits − withdrawals.
  */
 export async function getWalletSummary(userId: string): Promise<WalletSummary> {
   const sdb = scopedDb(userId);
-  const [deposits, withdrawals, count, last] = await Promise.all([
+  const today = startOfToday();
+  const [deposits, withdrawals, scheduled, count, last] = await Promise.all([
     sdb.cashMovement.aggregate({
-      where: { type: "DEPOSIT" },
+      where: { type: "DEPOSIT", date: { lte: today } },
       _sum: { amount: true },
     }),
     sdb.cashMovement.aggregate({
-      where: { type: "WITHDRAWAL" },
+      where: { type: "WITHDRAWAL", date: { lte: today } },
       _sum: { amount: true },
+    }),
+    sdb.cashMovement.findMany({
+      where: { date: { gt: today } },
+      select: { type: true, amount: true },
     }),
     sdb.cashMovement.count(),
     sdb.cashMovement.findFirst({
+      where: { date: { lte: today } },
       orderBy: { date: "desc" },
       select: { date: true },
     }),
@@ -51,6 +75,10 @@ export async function getWalletSummary(userId: string): Promise<WalletSummary> {
     totalDeposits,
     totalWithdrawals,
     movementsCount: count,
+    scheduledAmount: scheduled.reduce(
+      (sum, m) => sum + (m.type === "DEPOSIT" ? Number(m.amount) : -Number(m.amount)),
+      0
+    ),
     lastMovementDate: last ? last.date.toISOString().split("T")[0] : null,
   };
 }
@@ -72,17 +100,19 @@ export async function getCashMovements(
     amount: Number(m.amount),
     note: m.note,
     createdAt: m.createdAt.toISOString(),
+    isScheduled: isScheduled(m.date),
   }));
 }
 
 /**
- * Cumulative balance over time, as { date, close }[] points compatible with
+ * Cumulative balance up to today, as { date, close }[] points compatible with
  * the shared PriceChart component.
  */
 export async function getWalletBalanceHistory(
   userId: string
 ): Promise<SeriesPoint[]> {
   const movements = await scopedDb(userId).cashMovement.findMany({
+    where: { date: { lte: startOfToday() } },
     orderBy: [{ date: "asc" }, { createdAt: "asc" }],
     select: { type: true, date: true, amount: true },
   });

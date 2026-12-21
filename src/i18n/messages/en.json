@@ -67,6 +67,8 @@
     "totalDeposits": "Deposits",
     "totalWithdrawals": "Withdrawals",
     "evolution": "Balance evolution",
+    "scheduled": "Scheduled",
+    "scheduledAmount": "{amount} scheduled, not counted yet",
     "movements": "Movements",
     "movementCount": "{count, plural, one {1 movement} other {# movements}}",
     "addMovement": "Add movement",

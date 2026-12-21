@@ -67,6 +67,8 @@
     "totalDeposits": "Depósitos",
     "totalWithdrawals": "Salidas",
     "evolution": "Evolución del saldo",
+    "scheduled": "Programado",
+    "scheduledAmount": "{amount} programados, sin contar aún",
     "movements": "Movimientos",
     "movementCount": "{count, plural, one {1 movimiento} other {# movimientos}}",
     "addMovement": "Añadir movimiento",

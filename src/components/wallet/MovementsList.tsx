@@ -63,7 +63,10 @@ export function MovementsList({ movements }: MovementsListProps) {
           return (
             <li
               key={m.id}
-              className="relative bg-card rounded-xl shadow-sm px-4 py-3 overflow-hidden"
+              className={cn(
+                "relative bg-card rounded-xl shadow-sm px-4 py-3 overflow-hidden",
+                m.isScheduled && "opacity-60"
+              )}
             >
               <div
                 className={cn(
@@ -83,6 +86,7 @@ export function MovementsList({ movements }: MovementsListProps) {
                   </p>
                   <p className="text-[12px] text-muted-foreground">
                     {formatDate(m.date)}
+                    {m.isScheduled && ` · ${t("scheduled")}`}
                   </p>
                 </div>
                 <p

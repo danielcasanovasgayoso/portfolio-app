@@ -11,7 +11,7 @@ import {
 import type { ActionResult } from "@/lib/action-utils";
 import { getUserId } from "@/lib/auth";
 import { toUtcMidnight } from "@/lib/utils";
-import type { SerializedCashMovement } from "@/services/wallet.service";
+import { isScheduled, type SerializedCashMovement } from "@/services/wallet.service";
 
 function revalidateWallet() {
   revalidatePath("/wallet");
@@ -46,6 +46,7 @@ export async function createCashMovement(
         amount: Number(movement.amount),
         note: movement.note,
         createdAt: movement.createdAt.toISOString(),
+        isScheduled: isScheduled(movement.date),
       },
     };
   } catch (error) {

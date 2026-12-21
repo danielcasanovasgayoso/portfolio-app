@@ -169,11 +169,12 @@ describe("/api/mcp tools", () => {
       totalDeposits: 200,
       totalWithdrawals: 50,
       movementsCount: 2,
+      scheduledAmount: 0,
       lastMovementDate: "2026-02-01",
     });
     vi.mocked(getCashMovements).mockResolvedValue([
-      { id: "m2", type: "WITHDRAWAL", date: "2026-02-01T00:00:00.000Z", amount: 50, note: null, createdAt: "" },
-      { id: "m1", type: "DEPOSIT", date: "2026-01-01T00:00:00.000Z", amount: 200, note: "x", createdAt: "" },
+      { id: "m2", type: "WITHDRAWAL", date: "2026-02-01T00:00:00.000Z", amount: 50, note: null, createdAt: "", isScheduled: false },
+      { id: "m1", type: "DEPOSIT", date: "2026-01-01T00:00:00.000Z", amount: 200, note: "x", createdAt: "", isScheduled: false },
     ]);
 
     const { isError, text } = await callTool("get_wallet", { from: "2026-01-15" });
@@ -183,7 +184,7 @@ describe("/api/mcp tools", () => {
     const data = JSON.parse(text);
     expect(data.summary.balance).toBe(150);
     expect(data.movements).toEqual([
-      { id: "m2", date: "2026-02-01", type: "WITHDRAWAL", amount: 50, note: null },
+      { id: "m2", date: "2026-02-01", type: "WITHDRAWAL", amount: 50, note: null, scheduled: false },
     ]);
   });
 

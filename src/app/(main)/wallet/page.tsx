@@ -64,6 +64,11 @@ async function WalletContent({ userId }: { userId: string }) {
           <p className="text-4xl sm:text-5xl md:text-6xl font-mono font-bold tracking-tighter text-foreground sensitive-amount mb-6">
             {formatCurrency(summary.balance)}
           </p>
+          {summary.scheduledAmount !== 0 && (
+            <p className="-mt-4 mb-6 text-xs text-muted-foreground sensitive-amount">
+              {t("scheduledAmount", { amount: formatCurrency(summary.scheduledAmount) })}
+            </p>
+          )}
 
           <div className="grid grid-cols-2 divide-x divide-white/10">
             <div className="min-w-0 space-y-0.5 pr-4">
