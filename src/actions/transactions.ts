@@ -12,7 +12,7 @@ import {
   type TransactionCreateInput,
   type TransactionFiltersInput,
 } from "@/lib/validators";
-import { recalculateHolding } from "@/services/holdings.service";
+import { recalculateHoldings } from "@/services/holdings.service";
 import { scopedDb } from "@/lib/scoped-db";
 import type { ActionResult } from "@/lib/action-utils";
 import type {
@@ -177,7 +177,7 @@ export async function createTransaction(
         },
       });
 
-      await recalculateHolding(userId, assetId, tx);
+      await recalculateHoldings(userId, tx);
 
       // Optional convenience: mirror the cash leg in the Wallet domain so a
       // BUY funded with wallet cash (or a SELL returning cash) doesn't need a
@@ -266,8 +266,7 @@ export async function updateTransaction(
       updateData.fees = validated.fees ? new Decimal(validated.fees) : new Decimal(0);
     }
 
-    // The update and recalculation of every affected holding (both the new and
-    // the previous asset when the transaction is reassigned) must be atomic.
+    // The update and the recalculation of the holdings must be atomic.
     const transaction = await db.$transaction(async (tx) => {
       const updated = await tx.transaction.update({
         where: { id },
@@ -285,10 +284,7 @@ export async function updateTransaction(
         },
       });
 
-      await recalculateHolding(userId, updated.assetId, tx);
-      if (existingTx.assetId !== updated.assetId) {
-        await recalculateHolding(userId, existingTx.assetId, tx);
-      }
+      await recalculateHoldings(userId, tx);
 
       return updated;
     });
@@ -329,7 +325,7 @@ export async function deleteTransaction(
     // Delete and holding recalculation must commit or roll back together.
     await db.$transaction(async (tx) => {
       await tx.transaction.delete({ where: { id } });
-      await recalculateHolding(userId, transaction.assetId, tx);
+      await recalculateHoldings(userId, tx);
     });
 
     revalidatePath("/investments/transactions");

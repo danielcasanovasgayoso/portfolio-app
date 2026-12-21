@@ -1,4 +1,6 @@
-// Pure FIFO cost-basis math for a single asset's holding.
+// Pure FIFO math for a single asset's holding: shares, and what the units cost
+// at the price of each operation, transfers included. The tax cost basis, which
+// survives transfers between funds, is in tax-lots.calc.ts.
 //
 // This module deliberately has no database or framework dependencies so the
 // financial logic can be unit-tested in isolation and reused inside DB

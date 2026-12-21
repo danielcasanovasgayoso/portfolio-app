@@ -14,7 +14,7 @@ import type {
   ImportResult,
 } from "@/types/import";
 import { Decimal } from "@prisma/client/runtime/client";
-import { recalculateHolding } from "@/services/holdings.service";
+import { recalculateHoldings } from "@/services/holdings.service";
 import { determineAssetCategory } from "@/lib/myinvestor-funds";
 import { getUserId } from "@/lib/auth";
 import { getGmailSettings } from "@/services/settings.service";
@@ -251,7 +251,6 @@ export async function confirmImport(
 
     let importedCount = 0;
     const errors: string[] = [];
-    const affectedAssetIds = new Set<string>();
 
     // Step 1: Resolve all unique ISINs to assets upfront (batch)
     const uniqueIsins = [...new Set(selectedItems.map((item) => item.transaction.isin))];
@@ -308,7 +307,6 @@ export async function confirmImport(
           },
         });
 
-        affectedAssetIds.add(asset.id);
         importedCount++;
       } catch (error) {
         console.error(`Failed to import ${item.transaction.name}:`, error);
@@ -316,13 +314,12 @@ export async function confirmImport(
       }
     }
 
-    // Recalculate holdings for all affected assets
-    for (const assetId of affectedAssetIds) {
+    if (importedCount > 0) {
       try {
-        await recalculateHolding(userId, assetId);
+        await recalculateHoldings(userId);
       } catch (error) {
         console.error(
-          `Failed to recalculate holding for ${assetId}:`,
+          "Failed to recalculate holdings:",
           error instanceof Error ? error.message : String(error)
         );
       }

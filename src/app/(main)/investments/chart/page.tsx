@@ -43,7 +43,7 @@ export default async function InvestmentsChartPage() {
       dashed: true,
     },
   ];
-  if (performance.benchmarkName) {
+  if (performance.benchmarkName && performance.hasBenchmarkSeries) {
     extraLines.push({
       dataKey: "benchmark",
       name: t("benchmarkShadow", { name: performance.benchmarkName }),

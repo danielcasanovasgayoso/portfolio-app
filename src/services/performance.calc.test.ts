@@ -119,8 +119,13 @@ describe("valueOnOrBefore", () => {
     expect(valueOnOrBefore(s, "2026-01-05")).toBe(2);
     expect(valueOnOrBefore(s, "2026-02-01")).toBe(2);
   });
-  it("falls back to the first close before the series starts", () => {
+  it("uses the first close when the series starts within a few days", () => {
     expect(valueOnOrBefore(s, "2025-12-31")).toBe(1);
+    expect(valueOnOrBefore(s, "2025-12-26")).toBe(1);
+  });
+  it("has no value for a date long before the series starts", () => {
+    expect(valueOnOrBefore(s, "2025-12-25")).toBeNull();
+    expect(valueOnOrBefore([], "2026-01-02")).toBeNull();
   });
 });
 
@@ -169,6 +174,16 @@ describe("computePeriodPerformance", () => {
     expect(p.benchmark).toBeCloseTo(0.12, 10);
   });
 
+  it("leaves the benchmark null when it starts long after the period", () => {
+    // One year of prices cannot say what the index did since June 2025.
+    const bench = [
+      { date: "2025-12-31", close: 100 },
+      { date: "2026-12-17", close: 112 },
+    ];
+    expect(computePeriodPerformance(history, "ALL", "2026-12-18", bench)!.benchmark).toBeNull();
+    expect(computePeriodPerformance(history, "YTD", "2026-12-18", bench)!.benchmark).not.toBeNull();
+  });
+
   it("leaves the benchmark null when it is unavailable", () => {
     const p = computePeriodPerformance(history, "YTD", "2026-12-18", null)!;
     expect(p.benchmark).toBeNull();
@@ -191,6 +206,14 @@ describe("benchmarkShadowValues", () => {
       bench
     );
     expect(values).toEqual([100, 300, 13 * 25]);
+  });
+
+  it("returns nothing when the benchmark starts long after the first flow", () => {
+    const history = [
+      { date: "2024-03-04", flow: 100 },
+      { date: "2026-01-02", flow: 0 },
+    ];
+    expect(benchmarkShadowValues(history, [{ date: "2026-01-02", close: 10 }])).toEqual([]);
   });
 
   it("returns nothing without benchmark data", () => {

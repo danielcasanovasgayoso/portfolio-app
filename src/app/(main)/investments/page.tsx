@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { Plus, FileText, Mail } from "lucide-react";
+import { Plus, FileText, Landmark, Mail, type LucideIcon } from "lucide-react";
 import {
   PortfolioSummaryCard,
   PortfolioSection,
@@ -98,20 +98,9 @@ async function InvestmentsContent({ userId }: { userId: string }) {
 
       {/* Quick links into the domain's sub-screens */}
       <div className="px-4 md:px-8 mb-6 flex gap-3">
-        <Link
-          href="/investments/transactions"
-          className="flex-1 flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium hover:bg-muted/50 transition-colors active:scale-[0.98]"
-        >
-          <FileText className="h-4 w-4 text-primary" />
-          {t("transactions")}
-        </Link>
-        <Link
-          href="/investments/import"
-          className="flex-1 flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium hover:bg-muted/50 transition-colors active:scale-[0.98]"
-        >
-          <Mail className="h-4 w-4 text-primary" />
-          {t("importFromGmail")}
-        </Link>
+        <QuickLink href="/investments/transactions" icon={FileText} label={t("transactions")} />
+        <QuickLink href="/investments/import" icon={Mail} label={t("importFromGmail")} />
+        <QuickLink href="/investments/tax" icon={Landmark} label={t("taxes")} />
       </div>
 
       {/* Allocation by weight — makes relative sizing obvious */}
@@ -148,5 +137,26 @@ function InvestmentsContentSkeleton() {
       <PortfolioSectionSkeleton />
       <PortfolioSectionSkeleton />
     </>
+  );
+}
+
+/** Icon above the label on phones, beside it from `sm` up. */
+function QuickLink({
+  href,
+  icon: Icon,
+  label,
+}: {
+  href: string;
+  icon: LucideIcon;
+  label: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className="flex-1 flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-border bg-card px-2 sm:px-4 py-3 text-center text-xs sm:text-sm font-medium hover:bg-muted/50 transition-colors active:scale-[0.98]"
+    >
+      <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+      {label}
+    </Link>
   );
 }

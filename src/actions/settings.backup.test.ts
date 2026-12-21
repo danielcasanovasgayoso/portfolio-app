@@ -139,7 +139,7 @@ vi.mock("@/lib/auth", () => ({ getUserId: async () => state.currentUser }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/i18n/locale", () => ({ setUserLocale: async () => {} }));
 vi.mock("@/services/holdings.service", () => ({
-  recalculateAllHoldings: async () => ({ recalculated: 0, errors: [] }),
+  recalculateHoldings: async () => {},
 }));
 
 const { exportPortfolioData, importPortfolioData } = await import("./settings");

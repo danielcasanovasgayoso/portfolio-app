@@ -28,8 +28,9 @@ export function registerWalletTools(ctx: ToolContext) {
     {
       title: "Wallet",
       description:
-        "Cash wallet: current balance, lifetime deposits/withdrawals and the " +
-        "movements (newest first), optionally filtered by date.",
+        "Cash wallet: balance and deposits/withdrawals up to today, and the " +
+        "movements (newest first), optionally filtered by date. Movements dated " +
+        "in the future are flagged scheduled and are not in the balance.",
       inputSchema: z.object({
         from: dayString.optional().describe("First day, inclusive (YYYY-MM-DD)."),
         to: dayString.optional().describe("Last day, inclusive (YYYY-MM-DD)."),
@@ -43,7 +44,7 @@ export function registerWalletTools(ctx: ToolContext) {
         getCashMovements(ctx.user.id),
       ]);
       const filtered = movements
-        .map((m) => ({ id: m.id, date: m.date.slice(0, 10), type: m.type, amount: m.amount, note: m.note }))
+        .map((m) => ({ id: m.id, date: m.date.slice(0, 10), type: m.type, amount: m.amount, note: m.note, scheduled: m.isScheduled }))
         .filter((m) => (!from || m.date >= from) && (!to || m.date <= to));
       return {
         currency: "EUR",
