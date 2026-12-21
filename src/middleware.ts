@@ -13,9 +13,9 @@ export const config = {
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
      * - public assets (images, icons, etc.)
-     * - the MCP endpoint and OAuth discovery documents, which authenticate
-     *   with bearer tokens instead of the session cookie
+     * - the MCP endpoint, OAuth discovery documents and cron jobs, which
+     *   authenticate with bearer tokens instead of the session cookie
      */
-    "/((?!_next/static|_next/image|favicon.ico|icons|images|manifest.json|sw\\.js|offline\\.html|offline\\.js|api/mcp|\\.well-known/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icons|images|manifest.json|sw\\.js|offline\\.html|offline\\.js|api/mcp|api/cron/|\\.well-known/).*)",
   ],
 };
