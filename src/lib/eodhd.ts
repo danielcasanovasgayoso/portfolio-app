@@ -223,22 +223,60 @@ export async function fetchHistoricalPrices(
 }
 
 /**
- * Fetch real-time price for a single ticker
+ * Turns a raw real-time quote into usable numbers, or null when it carries no
+ * price. EODHD sends the string "NA" in the numeric fields of symbols without
+ * live data (e.g. pension plans); callers then fall back to end-of-day prices.
+ */
+export function normalizeQuote(raw: unknown): EODHDRealTimePrice | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const quote = raw as Record<string, unknown>;
+
+  const toNumber = (value: unknown): number | null => {
+    const n =
+      typeof value === "number"
+        ? value
+        : typeof value === "string" && value.trim() !== ""
+          ? Number(value)
+          : NaN;
+    return Number.isFinite(n) ? n : null;
+  };
+
+  const close = toNumber(quote.close);
+  if (close === null || close <= 0) return null;
+
+  return {
+    code: String(quote.code ?? ""),
+    timestamp: toNumber(quote.timestamp) ?? 0,
+    gmtoffset: toNumber(quote.gmtoffset) ?? 0,
+    open: toNumber(quote.open) ?? close,
+    high: toNumber(quote.high) ?? close,
+    low: toNumber(quote.low) ?? close,
+    close,
+    volume: Math.trunc(toNumber(quote.volume) ?? 0),
+    previousClose: toNumber(quote.previousClose) ?? close,
+    change: toNumber(quote.change) ?? 0,
+    change_p: toNumber(quote.change_p) ?? 0,
+  };
+}
+
+/**
+ * Fetch real-time price for a single ticker; null when it has no live price
  */
 export async function fetchRealTimePrice(
   ticker: string,
   options?: {
     apiKey?: string | null;
   }
-): Promise<EODHDRealTimePrice> {
+): Promise<EODHDRealTimePrice | null> {
   const formattedTicker = formatTicker(ticker);
   const url = `${EODHD.BASE_URL}/real-time/${formattedTicker}`;
 
-  return fetchWithRetry<EODHDRealTimePrice>(url, options?.apiKey);
+  return normalizeQuote(await fetchWithRetry<unknown>(url, options?.apiKey));
 }
 
 /**
- * Batch fetch real-time prices for multiple tickers
+ * Batch fetch real-time prices for multiple tickers. Tickers without a live
+ * price are left out of the result.
  * EODHD allows up to 50 symbols per request
  */
 export async function fetchBatchRealTimePrices(
@@ -266,16 +304,14 @@ export async function fetchBatchRealTimePrices(
     const url = `${EODHD.BASE_URL}/real-time/${formattedTickers[0]}?s=${symbols}`;
 
     try {
-      const data = await fetchWithRetry<EODHDRealTimePrice | EODHDRealTimePrice[]>(
-        url,
-        options?.apiKey
-      );
+      const data = await fetchWithRetry<unknown>(url, options?.apiKey);
 
       // Single ticker returns object, multiple returns array
       const prices = Array.isArray(data) ? data : [data];
 
-      for (const price of prices) {
-        if (price.code) {
+      for (const raw of prices) {
+        const price = normalizeQuote(raw);
+        if (price?.code) {
           // Map the code back to the original ticker format
           const originalTicker = codeToTicker.get(price.code) || price.code;
           results.set(originalTicker, price);

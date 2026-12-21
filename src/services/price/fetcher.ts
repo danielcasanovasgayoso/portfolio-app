@@ -53,7 +53,7 @@ export async function refreshAssetPrice(
           apiKey: settings.eodhdApiKey,
         });
 
-        if (realTime && realTime.close !== 0) {
+        if (realTime) {
           await persistAssetPrice(
             {
               assetId,
@@ -62,7 +62,7 @@ export async function refreshAssetPrice(
               open: realTime.open,
               high: realTime.high,
               low: realTime.low,
-              volume: realTime.volume || 0,
+              volume: realTime.volume,
               priceDate: todayDate(),
             },
             settings.priceCacheDurationMin
@@ -85,10 +85,6 @@ export async function refreshAssetPrice(
     }
 
     const latestPrice = prices[prices.length - 1];
-    // Funds: NAV date is meaningful (typically T-1). Stocks falling back to EOD
-    // are using a stale close in lieu of real-time — tag as today to match the
-    // batch path and keep "current price" consistent with the dashboard.
-    const priceDate = isFund ? parseEODHDDate(latestPrice.date) : todayDate();
 
     await persistAssetPrice(
       {
@@ -99,7 +95,8 @@ export async function refreshAssetPrice(
         high: latestPrice.high,
         low: latestPrice.low,
         volume: latestPrice.volume || 0,
-        priceDate,
+        // An end-of-day close belongs to its own date, never to today.
+        priceDate: parseEODHDDate(latestPrice.date),
       },
       settings.priceCacheDurationMin
     );
@@ -227,7 +224,7 @@ export async function refreshAllPrices(
       if (!stockTickerSet.has(ticker)) continue;
 
       const price = freshPrices.get(ticker);
-      if (!price || price.close === 0) {
+      if (!price) {
         eodFallbackSet.add(ticker);
         continue;
       }
@@ -241,7 +238,7 @@ export async function refreshAllPrices(
             open: price.open,
             high: price.high,
             low: price.low,
-            volume: price.volume || 0,
+            volume: price.volume,
             priceDate: today,
           },
           settings.priceCacheDurationMin
@@ -277,11 +274,6 @@ export async function refreshAllPrices(
           }
 
           const latestPrice = prices[prices.length - 1];
-          // Funds publish NAVs T-1; preserve the real date. Stock EOD fallbacks
-          // stand in for real-time — tag as today to match the primary path.
-          const priceDate = fundTickerSet.has(ticker)
-            ? parseEODHDDate(latestPrice.date)
-            : today;
 
           await persistAssetPrice(
             {
@@ -292,7 +284,8 @@ export async function refreshAllPrices(
               high: latestPrice.high,
               low: latestPrice.low,
               volume: latestPrice.volume || 0,
-              priceDate,
+              // An end-of-day close belongs to its own date, never to today.
+              priceDate: parseEODHDDate(latestPrice.date),
             },
             settings.priceCacheDurationMin
           );
