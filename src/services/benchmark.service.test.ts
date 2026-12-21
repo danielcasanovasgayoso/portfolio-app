@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   benchmarkIsin: null as string | null,
   assets: [] as { isin: string; ticker: string | null; name: string; manualPricing: boolean }[],
   fetchHistoricalPrices: vi.fn(),
+  storedPrices: vi.fn(),
 }));
 
 vi.mock("./settings.service", () => ({
@@ -19,6 +20,7 @@ vi.mock("@/lib/scoped-db", () => ({
     },
   }),
 }));
+vi.mock("@/lib/db", () => ({ db: { price: { findMany: mocks.storedPrices } } }));
 vi.mock("@/lib/eodhd", () => ({ fetchHistoricalPrices: mocks.fetchHistoricalPrices }));
 
 const { defaultBenchmark, resolveBenchmark, getBenchmarkOptions, getBenchmarkSeries } =
@@ -54,6 +56,8 @@ describe("getBenchmarkSeries", () => {
       vanguard,
       { isin: "MANUAL-1", ticker: null, name: "Pension plan", manualPricing: true },
     ];
+    mocks.storedPrices.mockReset();
+    mocks.storedPrices.mockResolvedValue([]);
     mocks.fetchHistoricalPrices.mockReset();
     mocks.fetchHistoricalPrices.mockResolvedValue([
       { date: "2026-01-03", close: 11, adjusted_close: 0 },
@@ -87,6 +91,34 @@ describe("getBenchmarkSeries", () => {
 
     expect(mocks.fetchHistoricalPrices.mock.calls[0][0]).toBe("IWDA.AS");
     expect(result?.name).toBe("MSCI World (IWDA)");
+  });
+
+  it("extends the series back with the prices stored for the asset", async () => {
+    mocks.benchmarkIsin = vanguard.isin;
+    mocks.storedPrices.mockResolvedValue([
+      { date: new Date("2024-03-04T00:00:00Z"), close: 4 },
+      { date: new Date("2026-01-02T00:00:00Z"), close: 10 },
+    ]);
+    const result = await getBenchmarkSeries("user", "2024-03-04");
+
+    expect(mocks.storedPrices.mock.calls[0][0].where).toEqual({
+      asset: { userId: "user", ticker: vanguard.ticker },
+      date: { gte: new Date("2024-02-26T00:00:00Z") },
+    });
+    expect(result?.series).toEqual([
+      { date: "2024-03-04", close: 4 },
+      { date: "2026-01-02", close: 10 },
+      { date: "2026-01-03", close: 11 },
+    ]);
+  });
+
+  it("uses the stored prices alone when the provider fails", async () => {
+    mocks.fetchHistoricalPrices.mockRejectedValue(new Error("network"));
+    mocks.storedPrices.mockResolvedValue([
+      { date: new Date("2026-01-02T00:00:00Z"), close: 10 },
+    ]);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect((await getBenchmarkSeries("user", "2026-01-02"))?.series).toHaveLength(1);
   });
 
   it("returns null instead of failing when prices are unavailable", async () => {

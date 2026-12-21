@@ -250,6 +250,8 @@ export interface PortfolioPerformanceData {
   months: MonthlyPerformance[];
   /** Display name of the benchmark, or null when it could not be loaded. */
   benchmarkName: string | null;
+  /** The benchmark reaches back to the first contribution, so `series` has it. */
+  hasBenchmarkSeries: boolean;
 }
 
 /**
@@ -261,7 +263,13 @@ export async function getPortfolioPerformance(
 ): Promise<PortfolioPerformanceData> {
   const history = await getPortfolioHistory(userId);
   if (history.length === 0) {
-    return { series: [], periods: [], months: [], benchmarkName: null };
+    return {
+      series: [],
+      periods: [],
+      months: [],
+      benchmarkName: null,
+      hasBenchmarkSeries: false,
+    };
   }
 
   const benchmark = await getBenchmarkSeries(userId, history[0].date);
@@ -282,6 +290,7 @@ export async function getPortfolioPerformance(
     periods,
     months: computeMonthlyPerformance(history),
     benchmarkName: benchmark?.name ?? null,
+    hasBenchmarkSeries: shadow.length > 0,
   };
 }
 

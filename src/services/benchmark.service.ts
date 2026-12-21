@@ -1,13 +1,17 @@
 // Benchmark price history for the investments performance comparison.
-// Read-only reference data from EODHD, cached in Next's data cache.
+// Read-only reference data from EODHD, cached in Next's data cache, extended
+// back with the prices stored for the user's own assets: EODHD plans can limit
+// how far back they serve (one year on the free plan).
 //
 // The benchmark is, in order of preference: the asset the user picked in
 // Settings (one of their own funds, ETFs or stocks), the BENCHMARK_SYMBOL
 // environment variable, or the default index below.
 
 import { fetchHistoricalPrices } from "@/lib/eodhd";
+import { db } from "@/lib/db";
 import { scopedDb } from "@/lib/scoped-db";
-import type { SeriesPoint } from "@/lib/series";
+import { extendSeriesBack, type SeriesPoint } from "@/lib/series";
+import { SERIES_START_GAP_DAYS } from "./performance.calc";
 import { getSettings } from "./settings.service";
 
 /**
@@ -60,45 +64,82 @@ export async function getBenchmarkOptions(userId: string): Promise<BenchmarkOpti
   return assets.flatMap((a) => (a.ticker ? [{ isin: a.isin, ticker: a.ticker, name: a.name }] : []));
 }
 
-/**
- * Daily closes of the benchmark from `from` (YYYY-MM-DD) to today. Null when
- * no EODHD key is configured or the request fails: the comparison is optional
- * and must never break the page.
- */
-export async function getBenchmarkSeries(
+/** Closes stored for the user's asset with this symbol, oldest first. */
+async function getStoredSeries(
   userId: string,
-  from: string
-): Promise<BenchmarkSeries | null> {
-  let symbol = defaultBenchmark().symbol;
-  try {
-    const settings = await getSettings(userId);
-    const chosen = settings.benchmarkIsin
-      ? (await getBenchmarkOptions(userId)).find((o) => o.isin === settings.benchmarkIsin) ?? null
-      : null;
-    const resolved = resolveBenchmark(chosen);
-    symbol = resolved.symbol;
+  symbol: string,
+  from: Date
+): Promise<SeriesPoint[]> {
+  // Price is a global table, scoped here through its asset's owner.
+  const prices = await db.price.findMany({
+    where: { asset: { userId, ticker: symbol }, date: { gte: from } },
+    orderBy: { date: "asc" },
+    select: { date: true, close: true },
+  });
+  return prices.map((p) => ({
+    date: p.date.toISOString().split("T")[0],
+    close: Number(p.close),
+  }));
+}
 
+/** Daily closes served by EODHD, oldest first. Empty when it is unavailable. */
+async function getMarketSeries(
+  symbol: string,
+  from: Date,
+  apiKey: string | null
+): Promise<SeriesPoint[]> {
+  try {
     const prices = await fetchHistoricalPrices(symbol, {
-      from: new Date(`${from}T00:00:00Z`),
+      from,
       period: "d",
-      apiKey: settings.eodhdApiKey,
+      apiKey,
       revalidateSeconds: CACHE_SECONDS,
     });
-
-    const series = prices
+    return prices
       .map((p) => ({
         date: p.date,
         close: p.adjusted_close > 0 ? p.adjusted_close : p.close,
       }))
       .filter((p) => p.close > 0)
       .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-
-    return series.length > 0 ? { name: resolved.name, series } : null;
   } catch (error) {
     console.warn(
       `Benchmark ${symbol} unavailable:`,
       error instanceof Error ? error.message : error
     );
+    return [];
+  }
+}
+
+/**
+ * Daily closes of the benchmark from `from` (YYYY-MM-DD) to today, plus a few
+ * days before so a start on a weekend has a price. The series can start later
+ * than asked when no source goes back that far. Null when there is no data at
+ * all: the comparison is optional and must never break the page.
+ */
+export async function getBenchmarkSeries(
+  userId: string,
+  from: string
+): Promise<BenchmarkSeries | null> {
+  try {
+    const settings = await getSettings(userId);
+    const chosen = settings.benchmarkIsin
+      ? (await getBenchmarkOptions(userId)).find((o) => o.isin === settings.benchmarkIsin) ?? null
+      : null;
+    const { symbol, name } = resolveBenchmark(chosen);
+
+    const start = new Date(`${from}T00:00:00Z`);
+    start.setUTCDate(start.getUTCDate() - SERIES_START_GAP_DAYS);
+
+    const [market, stored] = await Promise.all([
+      getMarketSeries(symbol, start, settings.eodhdApiKey),
+      getStoredSeries(userId, symbol, start),
+    ]);
+    const series = extendSeriesBack(market, stored);
+
+    return series.length > 0 ? { name, series } : null;
+  } catch (error) {
+    console.warn("Benchmark unavailable:", error instanceof Error ? error.message : error);
     return null;
   }
 }

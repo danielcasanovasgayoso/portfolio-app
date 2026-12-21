@@ -197,7 +197,17 @@ export function periodStartDate(
   }
 }
 
-/** Close of the last point on or before `date`, else the first close. */
+/**
+ * How long after a date a series may start and still price that date. Covers
+ * weekends and holidays; a longer gap means the series lacks the history.
+ */
+export const SERIES_START_GAP_DAYS = 7;
+
+/**
+ * Close of the last point on or before `date`. A series that starts within
+ * SERIES_START_GAP_DAYS after `date` yields its first close; one that starts
+ * later has no value for that date (null), rather than a made-up one.
+ */
 export function valueOnOrBefore(series: SeriesPoint[], date: string): number | null {
   if (series.length === 0) return null;
   let lo = 0;
@@ -212,7 +222,10 @@ export function valueOnOrBefore(series: SeriesPoint[], date: string): number | n
       hi = mid - 1;
     }
   }
-  return series[found === -1 ? 0 : found].close;
+  if (found !== -1) return series[found].close;
+  return daysBetween(date, series[0].date) <= SERIES_START_GAP_DAYS
+    ? series[0].close
+    : null;
 }
 
 /**
@@ -284,13 +297,18 @@ export function computePeriodPerformance(
 /**
  * Value over time of a "shadow" portfolio that put every external flow of the
  * real one into the benchmark on the same day (public market equivalent).
- * Returns one value per history point.
+ * Returns one value per history point, or nothing when the benchmark does not
+ * reach back to the first flow: units bought at an unknown price would make
+ * the whole line wrong.
  */
 export function benchmarkShadowValues(
   history: Pick<PortfolioHistoryPoint, "date" | "flow">[],
   benchmark: SeriesPoint[]
 ): number[] {
   if (benchmark.length === 0) return [];
+  const firstFlow = history.find((p) => p.flow !== 0);
+  if (firstFlow && valueOnOrBefore(benchmark, firstFlow.date) === null) return [];
+
   let units = 0;
   return history.map((p) => {
     const price = valueOnOrBefore(benchmark, p.date);
