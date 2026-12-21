@@ -4,13 +4,13 @@
 
 # Portfolio Tracker
 
-A personal net-worth tracker built with Next.js, organized in **three isolated data domains** — Wallet (cash), Investments (funds, ETFs, stocks, pension plans) and Real Estate — aggregated read-only on a single dashboard. Real-time pricing, mortgage amortization and automated email import.
+A personal net-worth tracker built with Next.js, organized in **three isolated data domains** — Wallet (cash), Investments (funds, ETFs, stocks, pension plans) and Real Estate — aggregated read-only on a single summary page. Real-time pricing, mortgage amortization and automated email import.
 
 </div>
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/dashboard.png" width="200" alt="Net worth dashboard" /><br /><em>Dashboard</em></td>
+    <td align="center"><img src="docs/screenshots/dashboard.png" width="200" alt="Net worth summary" /><br /><em>Summary</em></td>
     <td align="center"><img src="docs/screenshots/wallet.png" width="200" alt="Wallet (cash) domain" /><br /><em>Wallet</em></td>
     <td align="center"><img src="docs/screenshots/investments.png" width="200" alt="Investments domain" /><br /><em>Investments</em></td>
     <td align="center"><img src="docs/screenshots/real-estate.png" width="200" alt="Real estate domain" /><br /><em>Real Estate</em></td>
@@ -20,100 +20,130 @@ A personal net-worth tracker built with Next.js, organized in **three isolated d
 
 ## Features
 
-- **Dashboard** — Total net worth aggregated read-only across the three domains, with a combined evolution chart and per-domain breakdown
+- **Summary** — Total net worth aggregated read-only across the three domains, with a combined evolution chart and per-domain breakdown. Choose which domains count towards the total (stored per device)
 - **Wallet** — Cash deposits and withdrawals as a standalone domain: available balance, balance evolution and movement history
-- **Investments** — Holdings grouped by asset class (Funds, ETFs, Stocks, Pension Plans), per-asset gain/loss and weight, FIFO cost accounting
+- **Investments** — Holdings grouped by asset class (Funds, ETFs, Stocks, Pension Plans), per-asset gain/loss and weight, FIFO cost accounting. The app opens here
+- **Performance** — Money-weighted (XIRR) and time-weighted (TWR) returns and period profit for YTD, 1Y and all time, compared against a benchmark (MSCI World by default, or one of your own funds)
 - **Asset detail view** — Market value, shares, cost basis, asset-class reclassification, and interactive price history chart
 - **Transaction management** — Full CRUD with filtering by type (Buy, Sell, Transfer In/Out, Dividend, Fee), asset, and date range
 - **Real estate** — Properties with manual valuations, ownership splits and French-system mortgage amortization (incl. partial repayments)
-- **Real-time prices** — EODHD API integration with smart caching (shorter TTL during trading hours)
-- **Gmail import** — Automatically parse and import MyInvestor transaction emails via OAuth
+- **Prices** — EODHD API with a shared cache: the per-user cache duration applies during market hours, a longer one outside them. Manual refresh streams progress; a daily cron refreshes every holding
+- **Gmail import** — Parse MyInvestor transaction emails over a read-only Gmail OAuth connection, review them, then import
 - **MCP server** — Ask Claude about your portfolio and let it record movements and transactions ([setup](#mcp-server))
+- **Settings** — Own EODHD key, price cache duration, benchmark, JSON backup export and restore, database reset, Gmail connection, MCP tokens and connected apps
 - **i18n** — English and Spanish
-- **Mobile-first PWA** — Bottom navigation, safe area support, offline-ready with service worker
+- **Mobile-first PWA** — Bottom navigation, safe area support, installable; the service worker caches static assets and shows an offline page (no user data is cached)
 - **Dark mode** — System, light, and dark themes
 
 ## Tech Stack
 
 | Layer | Technology |
 |-------|------------|
-| Framework | Next.js 16 (App Router, Server Components) |
+| Framework | Next.js 16 (App Router, Server Components, Server Actions) |
 | Language | TypeScript (strict) |
-| Database | PostgreSQL (Supabase) + Prisma ORM |
-| Auth | Supabase Auth |
+| Database | PostgreSQL (Supabase) + Prisma 7 ORM (`@prisma/adapter-pg`) |
+| Auth | Supabase Auth (email/password, Google) |
 | Styling | Tailwind CSS 4 + shadcn/ui |
+| Forms and validation | React Hook Form + Zod |
 | Charts | Recharts |
+| i18n | next-intl |
+| MCP | `@modelcontextprotocol/server` |
+| Tests | Vitest |
 | Deployment | Vercel |
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js 20+
-- PostgreSQL database (or a [Supabase](https://supabase.com) project)
-- [EODHD API](https://eodhd.com) key (for market prices)
+- Node.js 20.19+, 22.12+ or 24+ (required by Prisma 7; CI uses 22)
+- A [Supabase](https://supabase.com) project (PostgreSQL + Auth)
+- An [EODHD API](https://eodhd.com) key (for market prices)
+- Optional: a Google Cloud OAuth client with the Gmail API enabled (for the email import)
+
+### Supabase Auth
+
+The app is single-user and has no sign-up page.
+
+1. **Authentication → Sign In / Providers**: turn off **Allow new users to sign up**.
+2. **Authentication → Users → Add user**: create your account with email and password.
+3. Optional: enable the **Google** provider to sign in with Google. Add
+   `https://your-app/auth/callback` (and `http://localhost:3000/auth/callback`) to
+   **Authentication → URL Configuration → Redirect URLs**.
 
 ### Environment Variables
 
-Create a `.env` file in the project root:
+Copy `.env.example` to `.env` and fill it in. The example file documents each value.
 
-```env
-DATABASE_URL=           # Supabase pooler connection string
-DIRECT_URL=             # Supabase direct connection string (for migrations)
-
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-
-GOOGLE_CLIENT_ID=       # For Gmail import
-GOOGLE_CLIENT_SECRET=
-GOOGLE_REDIRECT_URI=
-
-CRON_SECRET=            # Protects the price update cron endpoint
-EODHD_API_KEY=          # Market data API
-```
+| Variable | Required | Purpose |
+|----------|----------|---------|
+| `DATABASE_URL` | Yes | Supabase pooler connection (PgBouncer, port 6543), used at runtime |
+| `DIRECT_URL` | Yes | Direct connection (port 5432), used by Prisma Migrate, including during `npm run build` |
+| `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Supabase anon key |
+| `ENCRYPTION_KEY` | Yes | 64-char hex key (AES-256-GCM) for secrets stored in the database. Generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `EODHD_API_KEY` | Unless set in Settings | Fallback price API key; a key saved in Settings takes precedence |
+| `CRON_SECRET` | Yes | Protects `/api/cron/update-prices` |
+| `GOOGLE_CLIENT_ID` | For Gmail import | Google OAuth client |
+| `GOOGLE_CLIENT_SECRET` | For Gmail import | Google OAuth client |
+| `GOOGLE_REDIRECT_URI` | For Gmail import | Must match the client's redirect URI: `https://your-app/api/auth/gmail/callback` |
+| `BENCHMARK_SYMBOL` | No | EODHD symbol for the default benchmark (default `IWDA.AS`) |
 
 ### Setup
 
 ```bash
-npm install
-npx prisma migrate dev   # Run database migrations
-npm run db:seed           # Seed reference data
-npm run dev               # Start dev server at http://localhost:3000
+npm install              # Also generates the Prisma client
+npm run db:migrate       # Apply migrations to the database in DIRECT_URL
+npm run dev              # Start dev server at http://localhost:3000
 ```
+
+Sign in with the user created in Supabase. Settings rows are created on first use.
 
 ### Scripts
 
 | Command | Description |
 |---------|-------------|
 | `npm run dev` | Start development server |
-| `npm run build` | Generate Prisma client + build for production |
+| `npm run build` | Generate Prisma client, apply pending migrations (`prisma migrate deploy`), build for production |
 | `npm start` | Start production server |
 | `npm run lint` | Run ESLint |
 | `npm run typecheck` | Type-check with `tsc --noEmit` |
 | `npm test` | Run the Vitest suite once (`npm run test:watch` to watch) |
-| `npm run db:migrate` | Run Prisma migrations |
+| `npm run db:generate` | Generate the Prisma client |
+| `npm run db:migrate` | Create and apply migrations in development (`prisma migrate dev`) |
+| `npm run db:migrate:deploy` | Apply pending migrations (`prisma migrate deploy`) |
+| `npm run db:migrate:status` | Show migration status |
 | `npm run db:studio` | Open Prisma Studio |
-| `npm run db:seed` | Seed database with reference data |
+
+`scripts/backfill-prices-yahoo.ts` backfills historical prices from Yahoo Finance into the
+`Price` table. It needs `yahoo-finance2`, which is not a project dependency:
+
+```bash
+npm install --no-save yahoo-finance2
+npx tsx scripts/backfill-prices-yahoo.ts               # Dry run: what Yahoo can resolve
+npx tsx scripts/backfill-prices-yahoo.ts --execute     # Write prices (--overwrite, --user-id=, --years=)
+```
 
 ## Architecture
 
-Three isolated data domains that never share entities or reference each other; the dashboard is the only cross-domain surface, and it is read-only.
+Three isolated data domains that never share entities or reference each other; the summary page is the only cross-domain surface, and it is read-only.
 
 ```
 src/
-├── actions/        # Server Actions per domain (wallet, transactions, real-estate, ...)
+├── actions/        # Server Actions per domain (wallet, transactions, real-estate, settings, ...)
 ├── app/            # App Router pages and layouts
-│   ├── (auth)/     # Login and OAuth consent (public)
-│   ├── (main)/     # Tabs: / (dashboard), /wallet, /investments, /real-estate, /settings
-│   └── api/        # REST endpoints (OAuth callbacks, cron, prices, MCP)
+│   ├── (auth)/     # /login and /oauth/consent (public)
+│   ├── (main)/     # Tabs: /summary, /wallet, /investments, /real-estate, /settings (/ redirects to /investments)
+│   ├── api/        # Gmail OAuth, price cron, price refresh stream, MCP
+│   └── auth/       # Supabase Auth callback
 ├── components/     # React components (shadcn/ui based), grouped per domain
 ├── i18n/           # next-intl config + message files (en/es)
-├── lib/            # Shared utilities (auth, DB client, validators, series math)
-├── services/       # Domain logic (wallet, holdings FIFO, prices, real estate, dashboard)
+├── lib/            # Shared utilities (auth, DB client, crypto, CSP, rate limiting, validators, MCP)
+├── services/       # Domain logic (wallet, holdings FIFO, prices, performance, real estate, dashboard)
+├── middleware.ts   # Session refresh, auth redirects, per-request CSP nonce
 └── types/          # Shared TypeScript types
 ```
 
-**Data flow:** Client → Server Action → Service → Prisma → PostgreSQL. Server Actions return `ActionResult<T>` (success/error union) and call `revalidatePath()` on mutations.
+**Data flow:** Client → Server Action → Service → Prisma → PostgreSQL. Server Actions return `ActionResult<T>` (success/error union) and call `revalidatePath()` on mutations. Queries on user-owned tables go through `scopedDb` (`src/lib/scoped-db.ts`), which injects the user's id into every filter and create, and rejects by-unique operations that it cannot scope.
 
 ## MCP server
 
@@ -206,10 +236,38 @@ can ask for confirmation before writes.
   their validation, ownership checks and cache revalidation.
 - The middleware skips `/api/mcp` and `/.well-known/*`: they authenticate with bearer
   tokens, not the session cookie.
+- Requests are rate limited to 120 per minute per user; `refresh_prices` shares the web
+  app's limit of 10 full refreshes per 10 minutes.
+- Text read from emails is returned as data, and the server instructions tell the client
+  never to follow instructions found in tool results.
+
+## Security
+
+- **Single user**: sign-ups are disabled in Supabase Auth and the app has no register page.
+- **Secrets at rest**: the EODHD key and Gmail refresh token are encrypted with AES-256-GCM
+  (`src/lib/crypto.ts`); MCP personal tokens are stored as SHA-256 hashes.
+- **Row Level Security** is enabled on every table with no policies, so Supabase's public
+  Data API (`anon` / `authenticated` roles) returns nothing. The app connects through
+  Prisma as the table owner, which bypasses RLS.
+- **Content Security Policy** with a per-request nonce and `'strict-dynamic'`, no
+  `'unsafe-inline'` scripts (`src/lib/csp.ts`), plus `X-Frame-Options: DENY`, `nosniff`,
+  a strict referrer policy and HSTS in production (`next.config.ts`).
+- **Rate limits** (`src/lib/rate-limit.ts`, stored in Postgres): MCP requests, full and
+  single-asset price refreshes, and backup restores.
+- **Errors**: internal error details are logged on the server and never sent to the client.
+- **Redirects**: post-login `next` paths are restricted to same-origin relative paths.
+- **Cron**: the secret is compared in constant time.
+- **Service worker**: caches only static assets and the offline page; app caches are
+  cleared on logout.
 
 ## Deployment
 
-Deployed on Vercel with a cron job that updates prices for all users' holdings every day at 07:30 UTC (`30 7 * * *` in `vercel.json`; 08:30 in Madrid in winter, 09:30 in summer).
+Deployed on Vercel. Set the environment variables above in the project; `DIRECT_URL` must be
+available at build time, because `npm run build` runs `prisma migrate deploy`.
+
+A cron job updates prices for all users' holdings every day at 07:30 UTC (`30 7 * * *` in `vercel.json`; 08:30 in Madrid in winter, 09:30 in summer).
+
+GitHub Actions (`.github/workflows/ci.yml`) runs lint, type-check and tests on every pull request and on pushes to `main`.
 
 ## License
 
