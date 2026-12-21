@@ -20,6 +20,7 @@ import {
   type TransactionCreateInput,
 } from "@/lib/validators";
 import { createTransaction, updateTransaction } from "@/actions/transactions";
+import { totalFromPrice } from "@/lib/transaction-amount";
 import { useActionError } from "@/lib/use-action-error";
 import { TransactionFormFields } from "./TransactionFormFields";
 import type { SerializedTransaction } from "@/types/transaction";
@@ -70,17 +71,18 @@ export function TransactionForm({
     name: "pricePerShare",
   });
   const watchedFees = useWatch({ control: form.control, name: "fees" });
+  const watchedType = useWatch({ control: form.control, name: "type" });
 
-  // Auto-calculate total amount from shares * pricePerShare + fees
+  // Auto-calculate the total amount from shares, price and fees
   useEffect(() => {
     const shares = parseFloat(watchedShares);
     const price = parseFloat(watchedPricePerShare || "");
     if (!isNaN(shares) && !isNaN(price)) {
       const fees = parseFloat(watchedFees || "") || 0;
-      const total = (shares * price + fees).toFixed(2);
+      const total = totalFromPrice(watchedType, shares, price, fees).toFixed(2);
       form.setValue("totalAmount", total);
     }
-  }, [watchedShares, watchedPricePerShare, watchedFees, form]);
+  }, [watchedShares, watchedPricePerShare, watchedFees, watchedType, form]);
 
   // Reset form when transaction changes
   useEffect(() => {
