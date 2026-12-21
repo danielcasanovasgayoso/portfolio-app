@@ -258,7 +258,9 @@ export async function getRealEstateEquityHistory(
 
     // Anchor the value series at the purchase date with the acquisition cost,
     // so appreciation ramps up from what was actually paid. Skip the anchor if a
-    // real valuation already sits on/before the purchase date.
+    // real valuation already sits on/before the purchase date: it still shapes
+    // the value, but the property only counts from the day it was bought (an
+    // earlier appraisal is not equity, and the cash is still in the wallet).
     const purchaseDate = property.purchaseDate.toISOString().split("T")[0];
     const anchors =
       valuations[0].date <= purchaseDate
@@ -267,7 +269,7 @@ export async function getRealEstateEquityHistory(
             { date: purchaseDate, value: computeAcquisition(property).total },
             ...valuations,
           ];
-    const firstDate = anchors[0].date;
+    const firstDate = purchaseDate;
     const last = anchors[anchors.length - 1];
 
     // Mortgage outstanding step points from the amortization schedule.
@@ -320,7 +322,7 @@ export async function getRealEstateEquityHistory(
     // to render the ramp gradually instead of a single purchase→valuation step.
     if (firstDate <= today) allDates.add(firstDate);
     for (const v of valuations) {
-      if (v.date <= today) allDates.add(v.date);
+      if (v.date >= firstDate && v.date <= today) allDates.add(v.date);
     }
     if (mi) {
       for (const row of schedule) {
