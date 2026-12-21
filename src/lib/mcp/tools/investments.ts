@@ -25,6 +25,8 @@ import {
   updateTransaction,
 } from "@/actions/transactions";
 import { refreshSingleAssetPrice, updateAssetCategory } from "@/actions/assets";
+import type { TransactionType } from "@prisma/client";
+import { priceFromTotal } from "@/lib/transaction-amount";
 import type { Holding } from "@/types/portfolio";
 import type { SerializedTransaction } from "@/types/transaction";
 import {
@@ -112,12 +114,11 @@ const optionalPositive = z.number().positive().optional();
 const SHARE_MOVING_TYPES = new Set(["BUY", "SELL", "TRANSFER_IN", "TRANSFER_OUT"]);
 
 /**
- * Price per share when the caller gave only the total. The app's form computes
- * total = shares × price + fees, and the FIFO cost basis is built from the
- * price, so a missing price would leave the position with no cost.
+ * Price per share when the caller gave only the total, by the app's own
+ * convention (see transaction-amount.ts).
  */
 function derivePricePerShare(input: {
-  type: string;
+  type: TransactionType;
   shares: number;
   total_amount: number;
   fees?: number;
@@ -125,7 +126,7 @@ function derivePricePerShare(input: {
 }): number | undefined {
   if (input.price_per_share !== undefined) return input.price_per_share;
   if (!SHARE_MOVING_TYPES.has(input.type) || input.shares <= 0) return undefined;
-  const price = (input.total_amount - (input.fees ?? 0)) / input.shares;
+  const price = priceFromTotal(input.type, input.shares, input.total_amount, input.fees);
   return price > 0 ? price : undefined;
 }
 
@@ -140,7 +141,8 @@ export function registerInvestmentTools(ctx: ToolContext) {
     {
       title: "Investment holdings",
       description:
-        "Current positions (shares > 0) with cost basis (FIFO), market value, " +
+        "Current positions (shares > 0) with tax cost basis (FIFO, purchase fees " +
+        "included, original cost kept through fund transfers), market value, " +
         "unrealized gain and portfolio weight, plus totals per asset class. " +
         "gainLossPercent and weight are fractions (0.05 = 5%).",
       inputSchema: z.object({
@@ -392,12 +394,15 @@ export function registerInvestmentTools(ctx: ToolContext) {
           date: dayString,
           shares: z.number().nonnegative().describe("Units bought/sold/transferred (0 for dividends and fees)."),
           price_per_share: optionalPositive.describe(
-            "Omit to derive it as (total_amount − fees) / shares."
+            "Omit to derive it from the total amount and fees."
           ),
           total_amount: z
             .number()
             .nonnegative()
-            .describe("Total amount in the asset's currency, fees included (shares × price + fees)."),
+            .describe(
+              "Cash moved, in the asset's currency: shares × price, plus fees when buying " +
+                "or minus fees when selling."
+            ),
           fees: z.number().nonnegative().optional(),
           sync_wallet: z.boolean().default(false),
         })

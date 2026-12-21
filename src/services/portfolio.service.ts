@@ -46,7 +46,9 @@ function mapDbHoldingToDto(h: DbHoldingWithAsset): Holding {
   const costBasis = Number(h.costBasis);
   const avgPrice = Number(h.avgPrice);
   const isManual = h.asset.manualPricing;
-  const marketValue = isManual ? costBasis : (currentPrice ? shares * currentPrice : costBasis);
+  // Without a market price, the value the last operations gave the units.
+  const bookValue = h.marketValue === null ? costBasis : Number(h.marketValue);
+  const marketValue = !isManual && currentPrice ? shares * currentPrice : bookValue;
   const gainLoss = marketValue - costBasis;
   const gainLossPercent = costBasis > 0 ? gainLoss / costBasis : 0;
 
@@ -60,7 +62,7 @@ function mapDbHoldingToDto(h: DbHoldingWithAsset): Holding {
     shares,
     costBasis,
     avgPrice,
-    currentPrice: isManual ? costBasis : currentPrice,
+    currentPrice: isManual ? marketValue : currentPrice,
     priceDate: latestPrice?.date?.toISOString().split("T")[0] || null,
     marketValue,
     gainLoss,

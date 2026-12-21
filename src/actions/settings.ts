@@ -847,9 +847,8 @@ export async function importPortfolioData(jsonData: string): Promise<{
       }
     }
 
-    // Recalculate holdings for all affected assets
-    const { recalculateAllHoldings } = await import("@/services/holdings.service");
-    await recalculateAllHoldings(userId);
+    const { recalculateHoldings } = await import("@/services/holdings.service");
+    await recalculateHoldings(userId);
 
     revalidatePath("/summary");
     revalidatePath("/wallet");

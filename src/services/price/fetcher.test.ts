@@ -14,7 +14,10 @@ vi.mock("../settings.service", () => ({
     priceCacheDurationMin: 60,
   }),
 }));
-vi.mock("../holdings.service", () => ({ updateHoldingMarketValue: vi.fn() }));
+vi.mock("../holdings.service", () => ({
+  recalculateHoldings: vi.fn(),
+  updateHoldingMarketValue: vi.fn(),
+}));
 vi.mock("./cache", () => ({ getCachedPrices: async () => new Map() }));
 vi.mock("./ticker-resolver", () => ({ resolveAssetTicker: vi.fn() }));
 vi.mock("./internal", () => ({

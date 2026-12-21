@@ -8,7 +8,7 @@ import {
   isFundTicker,
 } from "@/lib/eodhd";
 import { Decimal } from "@prisma/client/runtime/client";
-import { updateHoldingMarketValue } from "../holdings.service";
+import { recalculateHoldings, updateHoldingMarketValue } from "../holdings.service";
 import { getSettings } from "../settings.service";
 import type { SSEEvent } from "@/types/price-refresh";
 import {
@@ -118,6 +118,14 @@ export async function refreshAllPrices(
   options?: { resolveIsins?: boolean; forceRefresh?: boolean },
   onAssetDone?: (event: SSEEvent) => void
 ): Promise<RefreshPricesResult> {
+  // Holdings are derived data. Recomputing them here (daily, through the cron)
+  // brings stored rows up to date when the cost-basis rules change.
+  try {
+    await recalculateHoldings(userId);
+  } catch (error) {
+    console.error("[prices] Failed to recalculate holdings:", error);
+  }
+
   const settings = await getSettings(userId);
 
   if (!settings.priceUpdateEnabled) {
