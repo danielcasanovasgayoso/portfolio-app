@@ -14,7 +14,9 @@ import {
   type TransactionCreateInput,
 } from "@/lib/validators";
 import { createTransaction, getAssets } from "@/actions/transactions";
+import { totalFromPrice } from "@/lib/transaction-amount";
 import { useActionError } from "@/lib/use-action-error";
+import { toUtcMidnight } from "@/lib/utils";
 import { TransactionFormFields } from "@/components/transactions/TransactionFormFields";
 import type { Asset } from "@prisma/client";
 
@@ -51,17 +53,18 @@ export default function AddTransactionPage() {
     name: "pricePerShare",
   });
   const watchedFees = useWatch({ control: form.control, name: "fees" });
+  const watchedType = useWatch({ control: form.control, name: "type" });
 
-  // Auto-calculate total amount from shares * pricePerShare + fees
+  // Auto-calculate the total amount from shares, price and fees
   useEffect(() => {
     const shares = parseFloat(watchedShares);
     const price = parseFloat(watchedPricePerShare || "");
     if (!isNaN(shares) && !isNaN(price)) {
       const fees = parseFloat(watchedFees || "") || 0;
-      const total = (shares * price + fees).toFixed(2);
+      const total = totalFromPrice(watchedType, shares, price, fees).toFixed(2);
       form.setValue("totalAmount", total);
     }
-  }, [watchedShares, watchedPricePerShare, watchedFees, form]);
+  }, [watchedShares, watchedPricePerShare, watchedFees, watchedType, form]);
 
   useEffect(() => {
     getAssets().then((data) => {
@@ -71,8 +74,11 @@ export default function AddTransactionPage() {
   }, []);
 
   const onSubmit = (data: TransactionCreateInput) => {
+    // Pin the calendar's local midnight to UTC here, where the getters read the
+    // user's timezone, so the server doesn't shift it a day back.
+    const payload = { ...data, date: toUtcMidnight(data.date) };
     startTransition(async () => {
-      const result = await createTransaction(data);
+      const result = await createTransaction(payload);
       if (result.success) {
         router.push("/investments");
       } else {
