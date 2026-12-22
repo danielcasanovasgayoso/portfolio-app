@@ -6,16 +6,16 @@ import { Skeleton } from "@/components/ui/skeleton";
  */
 export function SubPageHeaderSkeleton({ actions = 0 }: { actions?: number }) {
   return (
-    <header className="sticky top-0 z-50 bg-background border-b border-border px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-      <div className="flex items-center justify-between max-w-5xl mx-auto">
-        <div className="flex items-center gap-3 min-w-0">
-          <Skeleton className="h-9 w-9 rounded-lg" />
-          <Skeleton className="h-6 w-32" />
+    <header className="sticky top-0 z-50 bg-background border-b border-border py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <div className="mx-auto flex h-10 max-w-5xl items-center justify-between gap-3 px-4 md:px-8">
+        <div className="flex min-w-0 items-center gap-4">
+          <Skeleton className="h-6 w-6" />
+          <Skeleton className="h-6 w-40" />
         </div>
         {actions > 0 && (
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex shrink-0 items-center gap-2">
             {Array.from({ length: actions }).map((_, i) => (
-              <Skeleton key={i} className="h-9 w-9 rounded-lg" />
+              <Skeleton key={i} className="h-9 w-9" />
             ))}
           </div>
         )}

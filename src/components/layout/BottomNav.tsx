@@ -10,37 +10,12 @@ import { cn } from "@/lib/utils";
 // Real Estate and Settings. Domain-specific actions (add movement, add
 // transaction, add property) live inside each domain's screens.
 const navItems = [
-  {
-    href: "/summary",
-    labelKey: "dashboard" as const,
-    shortLabelKey: "dashboardShort" as const,
-    icon: LayoutDashboard,
-  },
-  {
-    href: "/wallet",
-    labelKey: "wallet" as const,
-    shortLabelKey: "walletShort" as const,
-    icon: Wallet,
-  },
-  {
-    href: "/investments",
-    labelKey: "investments" as const,
-    shortLabelKey: "investmentsShort" as const,
-    icon: TrendingUp,
-  },
-  {
-    href: "/real-estate",
-    labelKey: "realEstate" as const,
-    shortLabelKey: "realEstateShort" as const,
-    icon: Home,
-  },
-  {
-    href: "/settings",
-    labelKey: "settings" as const,
-    shortLabelKey: "settingsShort" as const,
-    icon: Settings,
-  },
-];
+  { href: "/summary", labelKey: "dashboard", icon: LayoutDashboard },
+  { href: "/wallet", labelKey: "wallet", icon: Wallet },
+  { href: "/investments", labelKey: "investments", icon: TrendingUp },
+  { href: "/real-estate", labelKey: "realEstate", icon: Home },
+  { href: "/settings", labelKey: "settings", icon: Settings },
+] as const;
 
 export function BottomNav() {
   const t = useTranslations("nav");
@@ -48,37 +23,43 @@ export function BottomNav() {
 
   return (
     <nav
-      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50"
+      aria-label={t("label")}
+      className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-md"
       style={{ marginBottom: "env(safe-area-inset-bottom)" }}
     >
-      <div className="flex items-center gap-1 bg-background border border-border rounded-2xl px-2 py-2 shadow-lg shadow-black/10 dark:shadow-black/30">
-          {navItems.map((item) => {
-            const isActive = pathname.startsWith(item.href);
+      {/* Every destination keeps its label, so none depends on knowing the icon.
+          Equal columns: the bar does not shift when the active tab changes. */}
+      <ul className="grid grid-cols-5 rounded-lg border border-border bg-card p-1 shadow-lg shadow-black/10 dark:shadow-black/40">
+        {navItems.map((item) => {
+          const isActive = pathname.startsWith(item.href);
 
-            return (
+          return (
+            <li key={item.href} className="min-w-0">
               <Link
-                key={item.href}
                 href={item.href}
                 prefetch={true}
-                aria-label={t(item.labelKey)}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "relative flex items-center gap-2 px-3.5 py-2.5 rounded-xl transition-all duration-200",
+                  "flex flex-col items-center gap-1 rounded-md pt-2 pb-1.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   isActive
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                    ? "bg-primary/10 text-primary-text"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                <item.icon className="h-5 w-5" />
-                {isActive && (
-                  <span className="text-xs font-semibold tracking-wide">
-                    {t(item.shortLabelKey)}
-                  </span>
-                )}
+                <item.icon className="h-5 w-5" aria-hidden />
+                <span
+                  className={cn(
+                    "text-[10px] leading-none whitespace-nowrap min-[360px]:text-[11px]",
+                    isActive ? "font-semibold" : "font-medium"
+                  )}
+                >
+                  {t(item.labelKey)}
+                </span>
               </Link>
-            );
-          })}
-      </div>
+            </li>
+          );
+        })}
+      </ul>
     </nav>
   );
 }

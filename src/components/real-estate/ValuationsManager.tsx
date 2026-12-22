@@ -80,11 +80,11 @@ export function ValuationsManager({
               <DialogTitle>{t("addValuation")}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
-              <div>
+              <div className="space-y-2">
                 <Label>{t("date")}</Label>
                 <DatePicker value={date} onChange={setDate} />
               </div>
-              <div>
+              <div className="space-y-2">
                 <Label>{t("marketValue")} (€)</Label>
                 <Input
                   type="text"
@@ -115,7 +115,9 @@ export function ValuationsManager({
             <li key={v.id} className="flex items-center justify-between py-2">
               <span className="text-sm text-muted-foreground">{formatDate(v.date)}</span>
               <div className="flex items-center gap-3">
-                <span className="font-medium">{formatCurrency(v.value)}</span>
+                <span className="text-sm font-semibold tabular-nums sensitive-amount">
+                  {formatCurrency(v.value)}
+                </span>
                 <Button
                   variant="ghost"
                   size="icon"

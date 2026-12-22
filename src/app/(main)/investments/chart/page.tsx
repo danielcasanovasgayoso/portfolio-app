@@ -1,11 +1,11 @@
-import { TrendingUp, TrendingDown } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { SubPageHeader } from "@/components/layout/PageHeader";
+import { SubPageHeader, SubPageMain } from "@/components/layout/PageHeader";
 import {
   getPortfolioData,
   getPortfolioPerformance,
 } from "@/services/portfolio.service";
+import { gainTextClass } from "@/lib/formatters";
 import { getFormatters } from "@/lib/formatters.server";
 import { cn } from "@/lib/utils";
 import { PriceChart, type ChartLine } from "@/components/charts";
@@ -59,18 +59,15 @@ export default async function InvestmentsChartPage() {
         backHref="/investments"
         backLabel={t("backToInvestments")}
         actions={
-          <p className="text-sm text-muted-foreground font-mono sensitive-amount">
+          <p className="text-sm font-semibold tabular-nums sensitive-amount">
             {formatCurrency(totalValue)}
           </p>
         }
       />
 
-      <main className="p-4 space-y-4">
+      <SubPageMain>
         {performance.series.length > 1 ? (
           <Card>
-            <CardHeader>
-              <CardTitle>{t("title")}</CardTitle>
-            </CardHeader>
             <CardContent>
               <PriceChart
                 data={performance.series}
@@ -83,8 +80,8 @@ export default async function InvestmentsChartPage() {
           </Card>
         ) : (
           <Card>
-            <CardContent className="p-6">
-              <p className="text-sm text-muted-foreground text-center">
+            <CardContent>
+              <p className="py-6 text-center text-sm text-muted-foreground">
                 {t("noData")}
               </p>
             </CardContent>
@@ -104,43 +101,34 @@ export default async function InvestmentsChartPage() {
               <CardTitle>{t("monthlyChanges")}</CardTitle>
               <p className="text-xs text-muted-foreground">{t("monthlyChangesHint")}</p>
             </CardHeader>
-            <CardContent className="space-y-0">
+            <CardContent>
               {months.map((m) => {
                 const isPositive = m.profit >= 0;
                 return (
                   <div
                     key={m.month}
-                    className="flex items-center justify-between py-3 border-b border-border last:border-0"
+                    className="flex items-start justify-between gap-3 border-b border-border py-3 last:border-0"
                   >
-                    <div className="flex items-center gap-2">
-                      {isPositive ? (
-                        <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                      ) : (
-                        <TrendingDown className="w-4 h-4 text-red-600 dark:text-red-400" />
-                      )}
-                      <div>
-                        <span className="text-sm font-medium capitalize">
-                          {monthFormatter.format(new Date(`${m.month}-15T00:00:00Z`))}
+                    <div className="min-w-0">
+                      <span className="text-sm font-medium capitalize">
+                        {monthFormatter.format(new Date(`${m.month}-15T00:00:00Z`))}
+                      </span>
+                      {m.netFlows !== 0 && (
+                        <span className="block text-xs text-muted-foreground sensitive-amount">
+                          {m.netFlows > 0
+                            ? t("contributed", { amount: formatCurrency(m.netFlows) })
+                            : t("withdrawn", { amount: formatCurrency(-m.netFlows) })}
                         </span>
-                        {m.netFlows !== 0 && (
-                          <span className="block text-xs text-muted-foreground sensitive-amount">
-                            {m.netFlows > 0
-                              ? t("contributed", { amount: formatCurrency(m.netFlows) })
-                              : t("withdrawn", { amount: formatCurrency(-m.netFlows) })}
-                          </span>
-                        )}
-                      </div>
+                      )}
                     </div>
-                    <div className="text-right">
-                      <p className="text-sm font-mono font-semibold tabular-nums sensitive-amount">
+                    <div className="shrink-0 text-right">
+                      <p className="text-sm font-semibold tabular-nums sensitive-amount">
                         {formatCurrency(m.endValue)}
                       </p>
                       <p
                         className={cn(
-                          "text-xs font-mono tabular-nums",
-                          isPositive
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-red-600 dark:text-red-400"
+                          "text-xs tabular-nums",
+                          gainTextClass(m.profit)
                         )}
                       >
                         <span className="sensitive-amount">
@@ -156,7 +144,7 @@ export default async function InvestmentsChartPage() {
             </CardContent>
           </Card>
         )}
-      </main>
+      </SubPageMain>
     </div>
   );
 }

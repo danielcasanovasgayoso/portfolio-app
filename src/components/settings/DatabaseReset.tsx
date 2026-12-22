@@ -55,9 +55,9 @@ export function DatabaseReset() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         render={
-          <Button variant="destructive" className="gap-2">
+          <Button variant="destructive" size="sm" className="gap-2">
             <Trash2 className="h-4 w-4" />
-            {t("resetDatabase")}
+            {t("resetButton")}
           </Button>
         }
       />

@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { DataRow } from "@/components/ui/data-row";
+import { Segmented } from "@/components/ui/segmented";
+import { gainTextClass } from "@/lib/formatters";
 import { useFormatters } from "@/lib/use-formatters";
 import type { PeriodPerformance, PerformancePeriod } from "@/services/performance.calc";
 
@@ -20,13 +21,6 @@ const PERIOD_LABEL_KEY: Record<PerformancePeriod, "periodYTD" | "period1Y" | "pe
   "1Y": "period1Y",
   ALL: "periodALL",
 };
-
-function toneClass(value: number | null): string {
-  if (value === null || value === 0) return "";
-  return value > 0
-    ? "text-emerald-600 dark:text-emerald-400"
-    : "text-red-600 dark:text-red-400";
-}
 
 /**
  * Return metrics of the investments portfolio for a chosen period: profit,
@@ -48,12 +42,15 @@ export function PerformanceCard({ periods, benchmarkName }: PerformanceCardProps
       ? "—"
       : `${formatPercent(value)}${current.annualized ? ` ${t("perYear")}` : ""}`;
 
+  // Two shown decimals of a percentage are four of the ratio.
+  const rateClass = (value: number | null) => gainTextClass((value ?? 0) * 100);
+
   const rows: { label: string; hint: string; value: string; tone: string; sensitive?: boolean }[] = [
     {
       label: t("profit"),
       hint: t("profitHint"),
       value: `${current.profit > 0 ? "+" : ""}${formatCurrency(current.profit)}`,
-      tone: toneClass(current.profit),
+      tone: gainTextClass(current.profit),
       sensitive: true,
     },
     {
@@ -70,13 +67,13 @@ export function PerformanceCard({ periods, benchmarkName }: PerformanceCardProps
       label: t("twr"),
       hint: t("twrHint"),
       value: rate(current.twr),
-      tone: toneClass(current.twr),
+      tone: rateClass(current.twr),
     },
     {
       label: t("mwr"),
       hint: t("mwrHint"),
       value: rate(current.mwr),
-      tone: toneClass(current.mwr),
+      tone: rateClass(current.mwr),
     },
   ];
   if (benchmarkName && current.benchmark !== null) {
@@ -84,50 +81,37 @@ export function PerformanceCard({ periods, benchmarkName }: PerformanceCardProps
       label: benchmarkName,
       hint: t("benchmarkHint"),
       value: rate(current.benchmark),
-      tone: toneClass(current.benchmark),
+      tone: rateClass(current.benchmark),
     });
   }
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
         <CardTitle>{t("performance")}</CardTitle>
-        <div role="group" aria-label={t("periodGroup")} className="flex gap-1">
-          {periods.map((p) => (
-            <Button
-              key={p.period}
-              variant={selected === p.period ? "secondary" : "ghost"}
-              size="sm"
-              aria-pressed={selected === p.period}
-              className="h-7 px-2 text-xs"
-              onClick={() => setSelected(p.period)}
-            >
-              {t(PERIOD_LABEL_KEY[p.period])}
-            </Button>
-          ))}
-        </div>
+        <Segmented
+          label={t("periodGroup")}
+          value={selected}
+          onChange={setSelected}
+          options={periods.map((p) => ({
+            value: p.period,
+            label: t(PERIOD_LABEL_KEY[p.period]),
+          }))}
+          className="[&>button]:px-2.5"
+        />
       </CardHeader>
       <CardContent>
         <dl>
           {rows.map((row) => (
-            <div
+            <DataRow
               key={row.label}
-              className="flex items-start justify-between gap-4 py-3 border-b border-border last:border-0"
+              label={<span className="font-medium text-foreground">{row.label}</span>}
+              hint={row.hint}
+              sensitive={row.sensitive}
+              valueClassName={row.tone}
             >
-              <dt className="min-w-0">
-                <span className="text-sm font-medium">{row.label}</span>
-                <span className="block text-xs text-muted-foreground">{row.hint}</span>
-              </dt>
-              <dd
-                className={cn(
-                  "shrink-0 text-sm font-mono font-semibold tabular-nums text-right",
-                  row.tone,
-                  row.sensitive && "sensitive-amount"
-                )}
-              >
-                {row.value}
-              </dd>
-            </div>
+              {row.value}
+            </DataRow>
           ))}
         </dl>
         {current.annualized && (

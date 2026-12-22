@@ -35,42 +35,44 @@ export function AmortizationTable({ schedule }: { schedule: ScheduleRow[] }) {
 
   return (
     <div className="space-y-3">
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>#</TableHead>
-              <TableHead>{t("date")}</TableHead>
-              <TableHead className="text-right">{t("payment")}</TableHead>
-              <TableHead className="text-right">{t("interest")}</TableHead>
-              <TableHead className="text-right">{t("principal")}</TableHead>
-              <TableHead className="text-right">{t("balance")}</TableHead>
-              <TableHead className="text-center">{t("status")}</TableHead>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>#</TableHead>
+            <TableHead>{t("date")}</TableHead>
+            <TableHead className="text-right">{t("payment")}</TableHead>
+            <TableHead className="text-right">{t("interest")}</TableHead>
+            <TableHead className="text-right">{t("principal")}</TableHead>
+            <TableHead className="text-right">{t("balance")}</TableHead>
+            <TableHead className="text-center">{t("status")}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => (
+            <TableRow key={row.index}>
+              <TableCell className="text-muted-foreground">{row.index}</TableCell>
+              <TableCell className="tabular-nums">{formatDate(row.paymentDate)}</TableCell>
+              <TableCell className="text-right tabular-nums">
+                <span className="sensitive-amount">{formatCurrency(row.payment)}</span>
+              </TableCell>
+              <TableCell className="text-right text-muted-foreground tabular-nums">
+                <span className="sensitive-amount">{formatCurrency(row.interest)}</span>
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                <span className="sensitive-amount">{formatCurrency(row.principal)}</span>
+              </TableCell>
+              <TableCell className="text-right font-medium tabular-nums">
+                <span className="sensitive-amount">{formatCurrency(row.balance)}</span>
+              </TableCell>
+              <TableCell className="text-center">
+                <Badge variant={row.status === "PAID" ? "growth" : "secondary"}>
+                  {row.status === "PAID" ? t("paid") : t("pending")}
+                </Badge>
+              </TableCell>
             </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row.index}>
-                <TableCell className="text-muted-foreground">{row.index}</TableCell>
-                <TableCell>{formatDate(row.paymentDate)}</TableCell>
-                <TableCell className="text-right">{formatCurrency(row.payment)}</TableCell>
-                <TableCell className="text-right text-muted-foreground">
-                  {formatCurrency(row.interest)}
-                </TableCell>
-                <TableCell className="text-right">{formatCurrency(row.principal)}</TableCell>
-                <TableCell className="text-right font-medium">
-                  {formatCurrency(row.balance)}
-                </TableCell>
-                <TableCell className="text-center">
-                  <Badge variant={row.status === "PAID" ? "growth" : "secondary"}>
-                    {row.status === "PAID" ? t("paid") : t("pending")}
-                  </Badge>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+          ))}
+        </TableBody>
+      </Table>
 
       {pageCount > 1 && (
         <div className="flex items-center justify-between">

@@ -1,20 +1,32 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import {
-  LineChart,
+  Area,
+  CartesianGrid,
+  ComposedChart,
   Line,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  ReferenceLine,
 } from "recharts";
-import { Button } from "@/components/ui/button";
+import { useTranslations } from "next-intl";
+import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
 import { useFormatters } from "@/lib/use-formatters";
+import { gainTextClass } from "@/lib/formatters";
+import {
+  formatAxisDate,
+  formatAxisValue,
+  niceScale,
+  timeTicks,
+  toTime,
+  windowSeries,
+} from "@/lib/chart-scale";
 import { timeWeightedReturn } from "@/services/performance.calc";
+import { ChartTooltip } from "./ChartTooltip";
 
 interface PriceDataPoint {
   date: string;
@@ -49,299 +61,286 @@ interface PriceChartProps {
    */
   contributionsKey?: string;
   /**
-   * Visual variant. "onDark" brightens axis labels and grid lines for use on
-   * the dark hero gradient, where the default muted-foreground gray is too low
-   * contrast to read. Defaults to "default" for use on regular card surfaces.
+   * The series only has points on the days it changes and keeps its value in
+   * between, like a cash balance. Drawn as steps instead of sloped lines.
    */
-  variant?: "default" | "onDark";
+  step?: boolean;
 }
 
-type Timeframe = "1W" | "1M" | "3M" | "6M" | "YTD" | "1Y" | "2Y" | "ALL";
+const TIMEFRAMES = ["1W", "1M", "3M", "6M", "YTD", "1Y", "2Y", "ALL"] as const;
+type Timeframe = (typeof TIMEFRAMES)[number];
 
-const TIMEFRAME_DAYS: Record<Timeframe, number | null> = {
+const TIMEFRAME_DAYS: Record<Exclude<Timeframe, "YTD" | "ALL">, number> = {
   "1W": 7,
   "1M": 30,
   "3M": 90,
   "6M": 180,
-  YTD: -1,
   "1Y": 365,
   "2Y": 730,
-  ALL: null,
 };
 
-const TIMEFRAME_LABEL: Record<Timeframe, string> = {
-  "1W": "1 week",
-  "1M": "1 month",
-  "3M": "3 months",
-  "6M": "6 months",
-  YTD: "Year to date",
-  "1Y": "1 year",
-  "2Y": "2 years",
-  ALL: "All time",
+/** First date of a timeframe, or null for the whole series. */
+function timeframeStart(timeframe: Timeframe): string | null {
+  if (timeframe === "ALL") return null;
+  if (timeframe === "YTD") return `${new Date().getFullYear()}-01-01`;
+  const start = new Date();
+  start.setDate(start.getDate() - TIMEFRAME_DAYS[timeframe]);
+  return start.toISOString().split("T")[0];
+}
+
+const numberAt = (point: PriceDataPoint, key: string): number | null => {
+  const v = (point as unknown as Record<string, unknown>)[key];
+  return typeof v === "number" ? v : null;
 };
+
+const AXIS_TICK = { fontSize: 11, fill: "var(--muted-foreground)" };
 
 export function PriceChart({
   data,
   avgPrice,
   className,
   showTimeframes = true,
-  seriesLabel = "Price",
+  seriesLabel,
   extraLines,
   contributionsKey,
-  variant = "default",
+  step = false,
 }: PriceChartProps) {
   const { formatCurrency, formatPercent, intlLocale } = useFormatters();
+  const t = useTranslations("chart");
+  const gradientId = useId();
   const [timeframe, setTimeframe] = useState<Timeframe>("YTD");
+  const mainLabel = seriesLabel ?? t("value");
 
-  // On the hero gradient the default muted gray is hard to read, so brighten
-  // the axis ticks and grid lines with a semi-transparent white instead.
-  const onDark = variant === "onDark";
-  const tick = onDark
-    ? { fontSize: 11, fill: "rgba(255, 255, 255, 0.85)" }
-    : { fontSize: 11 };
-  const axisClassName = onDark ? undefined : "text-muted-foreground";
+  const visible = useMemo(
+    () =>
+      windowSeries(data, showTimeframes ? timeframeStart(timeframe) : null, {
+        step,
+        today: new Date().toISOString().split("T")[0],
+      }),
+    [data, timeframe, step, showTimeframes]
+  );
 
-  const filteredData = useMemo(() => {
-    const days = TIMEFRAME_DAYS[timeframe];
-    if (days === null) return data;
-
-    let cutoffStr: string;
-    if (timeframe === "YTD") {
-      cutoffStr = `${new Date().getFullYear()}-01-01`;
-    } else {
-      const cutoffDate = new Date();
-      cutoffDate.setDate(cutoffDate.getDate() - days);
-      cutoffStr = cutoffDate.toISOString().split("T")[0];
-    }
-
-    return data.filter((d) => d.date >= cutoffStr);
-  }, [data, timeframe]);
-
-  const { minPrice, maxPrice, priceChange, priceChangePercent } = useMemo(() => {
-    if (filteredData.length === 0) {
-      return { minPrice: 0, maxPrice: 100, priceChange: 0, priceChangePercent: 0 };
-    }
-
-    // The axis must fit every drawn series, not only the main one.
-    const prices = filteredData.map((d) => d.close);
-    for (const line of extraLines ?? []) {
-      for (const d of filteredData) {
-        const v = (d as unknown as Record<string, unknown>)[line.dataKey];
-        if (typeof v === "number") prices.push(v);
-      }
-    }
-    const min = Math.min(...prices);
-    const max = Math.max(...prices);
-    const padding = (max - min) * 0.1;
-
-    const firstPrice = filteredData[0].close;
-    const lastPrice = filteredData[filteredData.length - 1].close;
-    let change = lastPrice - firstPrice;
-    let changePercent = firstPrice > 0 ? (change / firstPrice) * 100 : 0;
+  const { change, changePercent } = useMemo(() => {
+    if (visible.length === 0) return { change: 0, changePercent: 0 };
+    const first = visible[0].close;
+    const last = visible[visible.length - 1].close;
 
     if (contributionsKey) {
       // Measured from the last point before the window (zero before the
       // first one), as the performance card does, so the numbers agree.
-      const contributed = (d: PriceDataPoint) => {
-        const v = (d as unknown as Record<string, unknown>)[contributionsKey];
-        return typeof v === "number" ? v : 0;
-      };
-      const anchor = data[data.length - filteredData.length - 1];
+      const contributed = (d: PriceDataPoint) => numberAt(d, contributionsKey) ?? 0;
+      const anchor = data[data.length - visible.length - 1];
       const startValue = anchor?.close ?? 0;
       const startContributed = anchor ? contributed(anchor) : 0;
-      const points = filteredData.map((d, i) => ({
+      const points = visible.map((d, i) => ({
         close: d.close,
-        flow: contributed(d) - (i === 0 ? startContributed : contributed(filteredData[i - 1])),
+        flow: contributed(d) - (i === 0 ? startContributed : contributed(visible[i - 1])),
       }));
-      const endContributed = contributed(filteredData[filteredData.length - 1]);
-      change = lastPrice - startValue - (endContributed - startContributed);
-      changePercent = (timeWeightedReturn(points, startValue) ?? 0) * 100;
+      const endContributed = contributed(visible[visible.length - 1]);
+      return {
+        change: last - startValue - (endContributed - startContributed),
+        changePercent: timeWeightedReturn(points, startValue) ?? 0,
+      };
     }
 
-    return {
-      minPrice: Math.max(0, min - padding),
-      maxPrice: max + padding,
-      priceChange: change,
-      priceChangePercent: changePercent,
-    };
-  }, [data, filteredData, extraLines, contributionsKey]);
+    return { change: last - first, changePercent: first > 0 ? (last - first) / first : 0 };
+  }, [data, visible, contributionsKey]);
 
-  const isPositive = priceChange >= 0;
-  const mainColor = isPositive ? "hsl(142, 76%, 36%)" : "hsl(0, 84%, 60%)";
+  const { points, scale, range, xTicks } = useMemo(() => {
+    const points = visible.map((d) => ({ ...d, time: toTime(d.date) }));
+    // The axis must fit every drawn series, not only the main one.
+    const values = visible.flatMap((d) => [
+      d.close,
+      ...(extraLines ?? []).map((l) => numberAt(d, l.dataKey)).filter((v) => v !== null),
+    ]);
+    const range: [number, number] = [points[0]?.time ?? 0, points[points.length - 1]?.time ?? 0];
+    return {
+      points,
+      scale: niceScale(
+        values.reduce((a, b) => Math.min(a, b), Infinity),
+        values.reduce((a, b) => Math.max(a, b), -Infinity)
+      ),
+      range,
+      xTicks: timeTicks(range[0], range[1]),
+    };
+  }, [visible, extraLines]);
 
   if (data.length === 0) {
     return (
-      <div
-        className={cn(
-          "flex items-center justify-center h-64 bg-muted/30 rounded-lg",
-          className
-        )}
-      >
-        <p className="text-muted-foreground">No price data available</p>
+      <div className={cn("flex h-64 items-center justify-center rounded-lg bg-muted", className)}>
+        <p className="text-sm text-muted-foreground">{t("noData")}</p>
       </div>
     );
   }
 
+  const mainColor = change >= 0 ? "var(--gain)" : "var(--loss)";
+  const curve = step ? "stepAfter" : "linear";
+  const series = [
+    { dataKey: "close", name: mainLabel, color: mainColor, dashed: false },
+    ...(extraLines ?? []),
+  ];
+
   return (
     <div className={cn("space-y-4", className)}>
       {showTimeframes && (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <span
-              className={cn(
-                "text-lg font-semibold sensitive-amount",
-                isPositive ? "text-green-600" : "text-red-600"
-              )}
-            >
-              {isPositive ? "+" : ""}
-              {formatCurrency(priceChange)}
+        <div className="space-y-3">
+          <p className={cn("flex flex-wrap items-baseline gap-x-2", gainTextClass(change))}>
+            <span className="text-lg font-semibold tabular-nums sensitive-amount">
+              {change > 0 ? "+" : ""}
+              {formatCurrency(change)}
             </span>
-            <span
-              className={cn(
-                "text-sm",
-                isPositive ? "text-green-600" : "text-red-600"
-              )}
-            >
-              ({formatPercent(priceChangePercent / 100)})
+            <span className="text-sm font-medium tabular-nums">
+              {formatPercent(changePercent)}
             </span>
-          </div>
-          <div role="group" aria-label="Timeframe" className="flex gap-1">
-            {(Object.keys(TIMEFRAME_DAYS) as Timeframe[]).map((tf) => (
-              <Button
-                key={tf}
-                variant={timeframe === tf ? "secondary" : "ghost"}
-                size="sm"
-                aria-label={TIMEFRAME_LABEL[tf]}
-                aria-pressed={timeframe === tf}
-                className="h-7 px-2 text-xs"
-                onClick={() => setTimeframe(tf)}
-              >
-                {tf}
-              </Button>
-            ))}
-          </div>
+          </p>
+          <Segmented
+            label={t("timeframe")}
+            value={timeframe}
+            onChange={setTimeframe}
+            options={TIMEFRAMES.map((tf) => ({
+              value: tf,
+              label: t(`short.${tf}`),
+              ariaLabel: t(`long.${tf}`),
+            }))}
+            className="sm:max-w-md"
+          />
         </div>
       )}
 
-      <div className="h-64">
-        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-          <LineChart
-            data={filteredData}
-            margin={{ top: 5, right: 5, left: 5, bottom: 5 }}
-          >
-            <CartesianGrid
-              strokeDasharray="3 3"
-              className={onDark ? undefined : "stroke-muted"}
-              stroke={onDark ? "rgba(255, 255, 255, 0.18)" : undefined}
-            />
-            <XAxis
-              dataKey="date"
-              tickFormatter={(date) => {
-                const d = new Date(date);
-                return d.toLocaleDateString(intlLocale, {
-                  month: "short",
-                  day: "numeric",
-                });
-              }}
-              tick={tick}
-              tickLine={false}
-              axisLine={false}
-              interval="preserveStartEnd"
-              className={axisClassName}
-            />
-            <YAxis
-              domain={[minPrice, maxPrice]}
-              tickFormatter={(value) =>
-                value.toLocaleString(intlLocale, {
-                  minimumFractionDigits: 0,
-                  maximumFractionDigits: 2,
-                })
-              }
-              tick={tick}
-              tickLine={false}
-              axisLine={false}
-              width={60}
-              className={cn(axisClassName, "sensitive-chart")}
-            />
-            <Tooltip
-              wrapperClassName="sensitive-chart"
-              formatter={(value, name) => [formatCurrency(Number(value)), name]}
-              labelFormatter={(date) =>
-                new Date(date).toLocaleDateString(intlLocale, {
-                  weekday: "short",
-                  year: "numeric",
-                  month: "short",
-                  day: "numeric",
-                })
-              }
-              contentStyle={{
-                backgroundColor: "hsl(var(--popover))",
-                border: "1px solid hsl(var(--border))",
-                borderRadius: "8px",
-              }}
-            />
-            {avgPrice !== undefined && (
-              <ReferenceLine
-                y={avgPrice}
-                stroke="hsl(var(--muted-foreground))"
-                strokeDasharray="5 5"
-                label={{
-                  value: `Avg: ${formatCurrency(avgPrice)}`,
-                  position: "right",
-                  fontSize: 10,
-                  fill: "hsl(var(--muted-foreground))",
-                  className: "sensitive-chart",
+      {points.length < 2 ? (
+        <div className="flex h-64 items-center justify-center">
+          <p className="text-sm text-muted-foreground">{t("noDataInRange")}</p>
+        </div>
+      ) : (
+        <div className="h-64">
+          <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+            <ComposedChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+              <defs>
+                <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" style={{ stopColor: mainColor, stopOpacity: 0.2 }} />
+                  <stop offset="100%" style={{ stopColor: mainColor, stopOpacity: 0 }} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid vertical={false} stroke="var(--border)" />
+              <XAxis
+                dataKey="time"
+                type="number"
+                scale="time"
+                domain={range}
+                ticks={xTicks}
+                tickFormatter={(time: number) => formatAxisDate(time, range, intlLocale)}
+                tick={AXIS_TICK}
+                tickLine={false}
+                axisLine={false}
+                tickMargin={8}
+              />
+              <YAxis
+                domain={scale.domain}
+                ticks={scale.ticks}
+                tickFormatter={(value: number) => formatAxisValue(value, scale, intlLocale)}
+                tick={AXIS_TICK}
+                tickLine={false}
+                axisLine={false}
+                width="auto"
+                className="sensitive-chart"
+              />
+              <Tooltip
+                cursor={{ stroke: "var(--muted-foreground)", strokeWidth: 1 }}
+                content={({ active, payload }) => {
+                  const point = payload?.[0]?.payload as PriceDataPoint | undefined;
+                  if (!active || !point) return null;
+                  return (
+                    <ChartTooltip
+                      title={new Date(toTime(point.date)).toLocaleDateString(intlLocale, {
+                        weekday: "short",
+                        year: "numeric",
+                        month: "short",
+                        day: "numeric",
+                        timeZone: "UTC",
+                      })}
+                      rows={series.flatMap((s) => {
+                        const value = numberAt(point, s.dataKey);
+                        return value === null
+                          ? []
+                          : [{ key: s.dataKey, name: s.name, color: s.color, value: formatCurrency(value) }];
+                      })}
+                    />
+                  );
                 }}
               />
-            )}
-            {extraLines?.map((line) => (
-              <Line
-                key={line.dataKey}
-                type="monotone"
-                dataKey={line.dataKey}
-                name={line.name}
-                stroke={line.color}
-                strokeWidth={1.5}
-                strokeDasharray={line.dashed ? "4 4" : undefined}
+              <Area
+                type={curve}
+                dataKey="close"
+                stroke={mainColor}
+                strokeWidth={2}
+                strokeLinejoin="round"
+                fill={`url(#${gradientId})`}
                 dot={false}
-                activeDot={{ r: 3 }}
+                activeDot={{ r: 4, strokeWidth: 0, fill: mainColor }}
+                isAnimationActive={false}
               />
-            ))}
-            <Line
-              type="monotone"
-              dataKey="close"
-              name={seriesLabel}
-              stroke={mainColor}
-              strokeWidth={2}
-              dot={false}
-              activeDot={{ r: 4 }}
-            />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-
-      {extraLines && extraLines.length > 0 && (
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          {[{ dataKey: "close", name: seriesLabel, color: mainColor, dashed: false }, ...extraLines].map(
-            (line) => (
-              <li key={line.dataKey} className="flex items-center gap-1.5">
-                <svg width="16" height="4" aria-hidden="true">
-                  <line
-                    x1="0"
-                    y1="2"
-                    x2="16"
-                    y2="2"
-                    stroke={line.color}
-                    strokeWidth={2}
-                    strokeDasharray={line.dashed ? "4 3" : undefined}
-                  />
-                </svg>
-                {line.name}
-              </li>
-            )
-          )}
-        </ul>
+              {extraLines?.map((line) => (
+                <Line
+                  key={line.dataKey}
+                  type="linear"
+                  dataKey={line.dataKey}
+                  stroke={line.color}
+                  strokeWidth={1.5}
+                  strokeDasharray={line.dashed ? "4 4" : undefined}
+                  dot={false}
+                  activeDot={{ r: 3 }}
+                  isAnimationActive={false}
+                />
+              ))}
+              {avgPrice !== undefined && (
+                <ReferenceLine
+                  y={avgPrice}
+                  stroke="var(--muted-foreground)"
+                  strokeWidth={1.5}
+                  strokeDasharray="6 4"
+                  label={{
+                    value: t("averagePrice", { price: formatCurrency(avgPrice) }),
+                    position: "insideBottomRight",
+                    fontSize: 11,
+                    fill: "var(--foreground)",
+                    className: "sensitive-chart",
+                  }}
+                />
+              )}
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
       )}
+
+      {extraLines && extraLines.length > 0 && <ChartLegend series={series} />}
     </div>
+  );
+}
+
+/** Line keys with their names; needed as soon as there are two series. */
+export function ChartLegend({
+  series,
+}: {
+  series: { dataKey: string; name: string; color: string; dashed?: boolean }[];
+}) {
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      {series.map((line) => (
+        <li key={line.dataKey} className="flex items-center gap-1.5">
+          <svg width="16" height="4" aria-hidden="true">
+            <line
+              x1="0"
+              y1="2"
+              x2="16"
+              y2="2"
+              stroke={line.color}
+              strokeWidth={2}
+              strokeDasharray={line.dashed ? "4 3" : undefined}
+            />
+          </svg>
+          {line.name}
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -12,8 +12,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DataRow } from "@/components/ui/data-row";
 import { useFormatters } from "@/lib/use-formatters";
 import { deleteTransaction } from "@/actions/transactions";
+import { useTransactionTypeLabel } from "./transaction-type";
 import type { SerializedTransaction } from "@/types/transaction";
 
 interface DeleteTransactionDialogProps {
@@ -31,6 +33,7 @@ export function DeleteTransactionDialog({
 }: DeleteTransactionDialogProps) {
   const { formatCurrency, formatShares, formatDate } = useFormatters();
   const t = useTranslations("transactions");
+  const typeLabel = useTransactionTypeLabel();
   const [isPending, startTransition] = useTransition();
 
   if (!transaction) return null;
@@ -45,17 +48,6 @@ export function DeleteTransactionDialog({
     });
   };
 
-  const typeLabels: Record<string, string> = {
-    BUY: t("typeBuy"),
-    SELL: t("typeSell"),
-    DIVIDEND: t("typeDividend"),
-    FEE: t("typeFee"),
-    TRANSFER_IN: t("typeTransferIn"),
-    TRANSFER_OUT: t("typeTransferOut"),
-  };
-
-  const typeLabel = typeLabels[transaction.type] || transaction.type;
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
@@ -69,38 +61,21 @@ export function DeleteTransactionDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="py-4">
-          <div className="rounded-lg border border-border bg-muted/50 p-4 space-y-2">
-            <div className="flex justify-between">
-              <span className="text-sm text-muted-foreground">{t("asset")}</span>
-              <span className="text-sm font-medium">{transaction.asset.name}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-sm text-muted-foreground">{t("type")}</span>
-              <span className="text-sm font-medium">
-                {typeLabel}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-sm text-muted-foreground">{t("date")}</span>
-              <span className="text-sm font-medium tabular-nums">
-                {formatDate(transaction.date)}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-sm text-muted-foreground">{t("shares")}</span>
-              <span className="text-sm font-medium tabular-nums">
-                {formatShares(Number(transaction.shares))}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-sm text-muted-foreground">{t("total")}</span>
-              <span className="text-sm font-medium tabular-nums">
-                {formatCurrency(Number(transaction.totalAmount))}
-              </span>
-            </div>
-          </div>
-        </div>
+        <dl className="rounded-md bg-muted/50 px-4 py-1">
+          <DataRow label={t("asset")} wrap>
+            {transaction.asset.name}
+          </DataRow>
+          <DataRow label={t("type")}>{typeLabel(transaction.type)}</DataRow>
+          <DataRow label={t("date")}>{formatDate(transaction.date)}</DataRow>
+          {transaction.shares > 0 && (
+            <DataRow label={t("shares")} sensitive>
+              {formatShares(transaction.shares)}
+            </DataRow>
+          )}
+          <DataRow label={t("total")} sensitive>
+            {formatCurrency(transaction.totalAmount)}
+          </DataRow>
+        </dl>
 
         <DialogFooter>
           <Button

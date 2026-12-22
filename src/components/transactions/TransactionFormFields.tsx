@@ -1,9 +1,6 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { format } from "date-fns";
-import { CalendarIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
 import {
   FormControl,
   FormField,
@@ -19,26 +16,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Checkbox } from "@/components/ui/checkbox";
+import { TRANSACTION_TYPES, useTransactionTypeLabel } from "./transaction-type";
 import type { UseFormReturn } from "react-hook-form";
 import type { TransactionCreateInput } from "@/lib/validators";
 import type { Asset } from "@prisma/client";
 
 const NEW_ASSET_ID = "__new__";
-const transactionTypeKeys = [
-  "BUY",
-  "SELL",
-  "TRANSFER_IN",
-  "TRANSFER_OUT",
-  "DIVIDEND",
-  "FEE",
-] as const;
 const categoryKeys = ["FUND", "ETF", "STOCK", "PENSION"] as const;
 
 interface TransactionFormFieldsProps {
@@ -57,6 +42,7 @@ export function TransactionFormFields({
 }: TransactionFormFieldsProps) {
   const t = useTranslations("transactions");
   const tAssets = useTranslations("assets");
+  const typeLabel = useTransactionTypeLabel();
 
   const watchedAssetId = form.watch("assetId");
   const watchedType = form.watch("type");
@@ -67,15 +53,6 @@ export function TransactionFormFields({
         ? t("walletSyncSell")
         : null;
   const isNewAsset = watchedAssetId === NEW_ASSET_ID;
-
-  const typeLabels: Record<string, string> = {
-    BUY: t("typeBuy"),
-    SELL: t("typeSell"),
-    TRANSFER_IN: t("typeTransferIn"),
-    TRANSFER_OUT: t("typeTransferOut"),
-    DIVIDEND: t("typeDividend"),
-    FEE: t("typeFee"),
-  };
 
   const categoryLabels: Record<string, string> = {
     FUND: tAssets("classFund"),
@@ -122,7 +99,7 @@ export function TransactionFormFields({
 
       {/* New asset fields */}
       {isNewAsset && (
-        <div className="grid grid-cols-2 gap-4 p-3 rounded-lg bg-muted/50 border border-border">
+        <div className="grid grid-cols-2 gap-4 rounded-md border border-border bg-muted/50 p-3">
           <FormField
             control={form.control}
             name="newAssetName"
@@ -193,34 +170,11 @@ export function TransactionFormFields({
           control={form.control}
           name="date"
           render={({ field }) => (
-            <FormItem className="flex flex-col">
+            <FormItem>
               <FormLabel>{t("date")}</FormLabel>
-              <Popover>
-                <FormControl>
-                  <PopoverTrigger
-                    className={cn(
-                      "inline-flex items-center justify-between w-full h-8 px-2.5 rounded-lg border border-input bg-transparent text-sm font-normal hover:bg-muted transition-colors",
-                      !field.value && "text-muted-foreground"
-                    )}
-                  >
-                    {field.value ? (
-                      format(field.value, "dd/MM/yyyy")
-                    ) : (
-                      <span>{t("pickDate")}</span>
-                    )}
-                    <CalendarIcon className="h-4 w-4 opacity-50" />
-                  </PopoverTrigger>
-                </FormControl>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={field.value}
-                    defaultMonth={field.value}
-                    onSelect={field.onChange}
-                    disabled={false}
-                  />
-                </PopoverContent>
-              </Popover>
+              <FormControl>
+                <DatePicker value={field.value} onChange={field.onChange} placeholder={t("pickDate")} />
+              </FormControl>
               <FormMessage />
             </FormItem>
           )}
@@ -236,14 +190,14 @@ export function TransactionFormFields({
                 <FormControl>
                   <SelectTrigger className="w-full">
                     <SelectValue>
-                      {typeLabels[field.value] || t("selectType")}
+                      {field.value ? typeLabel(field.value) : t("selectType")}
                     </SelectValue>
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  {transactionTypeKeys.map((type) => (
+                  {TRANSACTION_TYPES.map((type) => (
                     <SelectItem key={type} value={type}>
-                      {typeLabels[type]}
+                      {typeLabel(type)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -347,7 +301,7 @@ export function TransactionFormFields({
           render={({ field }) => (
             <FormItem>
               <FormControl>
-                <label className="flex items-center gap-2.5 rounded-lg border border-border bg-muted/30 p-3 text-sm cursor-pointer">
+                <label className="flex cursor-pointer items-start gap-3 rounded-md border border-input bg-card p-3 text-sm">
                   <Checkbox
                     checked={!!field.value}
                     onCheckedChange={(checked) => field.onChange(checked === true)}

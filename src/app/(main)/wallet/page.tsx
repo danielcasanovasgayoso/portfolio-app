@@ -12,7 +12,7 @@ import {
 } from "@/services/wallet.service";
 import { requireAuth } from "@/lib/auth";
 import { getFormatters } from "@/lib/formatters.server";
-import { Skeleton } from "@/components/ui/skeleton";
+import { WalletSkeleton } from "@/components/skeletons";
 
 export default async function WalletPage() {
   const user = await requireAuth();
@@ -27,7 +27,7 @@ export default async function WalletPage() {
             <Link
               href="/wallet/new"
               aria-label={t("addMovement")}
-              className="inline-flex items-center justify-center h-9 w-9 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors active:scale-95"
+              className="inline-flex items-center justify-center h-10 w-10 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors active:scale-95"
             >
               <Plus className="h-5 w-5" />
             </Link>
@@ -59,33 +59,33 @@ async function WalletContent({ userId }: { userId: string }) {
     <>
       {/* Balance hero */}
       <div className="px-4 md:px-8 mb-6">
-        <article className="dark bg-hero-gradient rounded-xl border-0 shadow-ambient p-6 sm:p-8">
-          <span className="label-sm block mb-3 sm:mb-6">{t("balance")}</span>
-          <p className="text-4xl sm:text-5xl md:text-6xl font-mono font-bold tracking-tighter text-foreground sensitive-amount mb-6">
+        <article className="dark bg-hero-gradient rounded-xl shadow-ambient p-5 sm:p-8">
+          <span className="label-sm block mb-3">{t("balance")}</span>
+          <p className="text-3xl min-[360px]:text-4xl sm:text-5xl md:text-6xl whitespace-nowrap font-bold tracking-tight text-foreground sensitive-amount mb-5">
             {formatCurrency(summary.balance)}
           </p>
           {summary.scheduledAmount !== 0 && (
-            <p className="-mt-4 mb-6 text-xs text-muted-foreground sensitive-amount">
+            <p className="-mt-3 mb-5 text-xs text-muted-foreground sensitive-amount">
               {t("scheduledAmount", { amount: formatCurrency(summary.scheduledAmount) })}
             </p>
           )}
 
-          <div className="grid grid-cols-2 divide-x divide-white/10">
-            <div className="min-w-0 space-y-0.5 pr-4">
-              <span className="label-sm flex items-center gap-1.5 text-muted-foreground">
+          <div className="grid grid-cols-2 divide-x divide-border">
+            <div className="min-w-0 space-y-1.5 pr-3 sm:pr-4">
+              <span className="label-sm flex items-center gap-1.5">
                 <ArrowDownCircle className="h-3 w-3 text-gain" />
                 {t("totalDeposits")}
               </span>
-              <p className="text-sm font-mono font-bold tracking-tight text-gain tabular-nums sensitive-amount">
+              <p className="text-sm font-semibold text-gain tabular-nums sensitive-amount">
                 +{formatCurrency(summary.totalDeposits)}
               </p>
             </div>
-            <div className="min-w-0 space-y-0.5 pl-4">
-              <span className="label-sm flex items-center gap-1.5 text-muted-foreground">
+            <div className="min-w-0 space-y-1.5 pl-3 sm:pl-4">
+              <span className="label-sm flex items-center gap-1.5">
                 <ArrowUpCircle className="h-3 w-3 text-loss" />
                 {t("totalWithdrawals")}
               </span>
-              <p className="text-sm font-mono font-bold tracking-tight text-loss tabular-nums sensitive-amount">
+              <p className="text-sm font-semibold text-loss tabular-nums sensitive-amount">
                 −{formatCurrency(summary.totalWithdrawals)}
               </p>
             </div>
@@ -96,28 +96,24 @@ async function WalletContent({ userId }: { userId: string }) {
       {/* Balance evolution */}
       {history.length > 1 && (
         <div className="px-4 md:px-8 mb-6">
-          <article className="bg-card rounded-xl shadow-ambient p-6">
+          <article className="bg-card rounded-xl shadow-ambient p-5 sm:p-8">
             <span className="label-sm block mb-4">{t("evolution")}</span>
-            <PriceChart data={history} showTimeframes />
+            <PriceChart data={history} showTimeframes step />
           </article>
         </div>
       )}
 
       {/* Movement history */}
-      <section className="mt-8">
-        <header className="px-5 pb-4 flex justify-between items-center">
-          <div>
-            <h2 className="text-lg font-bold text-foreground tracking-tight">
-              {t("movements")}
-            </h2>
-            <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest">
-              {t("movementCount", { count: movements.length })}
-            </span>
-          </div>
+      <section className="mt-8 px-4 md:px-8">
+        <header className="px-1 pb-3">
+          <h2 className="text-lg font-bold text-foreground tracking-tight">
+            {t("movements")}
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            {t("movementCount", { count: movements.length })}
+          </p>
         </header>
-        <div className="mx-4">
-          <MovementsList movements={movements} />
-        </div>
+        <MovementsList movements={movements} />
       </section>
     </>
   );
@@ -147,20 +143,6 @@ async function WalletEmptyState() {
             {t("addMovement")}
           </Link>
         </div>
-      </div>
-    </div>
-  );
-}
-
-function WalletSkeleton() {
-  return (
-    <div className="px-4 md:px-8 space-y-6">
-      <Skeleton className="h-56 w-full rounded-xl" />
-      <Skeleton className="h-64 w-full rounded-xl" />
-      <div className="space-y-3">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-16 w-full rounded-xl" />
-        ))}
       </div>
     </div>
   );

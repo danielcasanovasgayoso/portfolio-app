@@ -1,18 +1,11 @@
 "use client";
 
-import { useCallback, useState } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { format } from "date-fns";
-import { CalendarIcon, X } from "lucide-react";
+import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Select,
   SelectContent,
@@ -20,134 +13,100 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
+import { TRANSACTION_TYPES, useTransactionTypeLabel } from "./transaction-type";
 import type { Asset } from "@prisma/client";
 import type { TransactionType } from "@/types/transaction";
 
-interface TransactionFiltersProps {
-  assets: Pick<Asset, "id" | "name" | "isin" | "ticker" | "category">[];
+const FILTER_PARAMS = ["types", "assetId", "dateFrom", "dateTo"] as const;
+type FilterParam = (typeof FILTER_PARAMS)[number];
+
+/** Whether the URL narrows the transaction list. */
+export function hasTransactionFilters(params: { get(name: string): string | null }) {
+  return FILTER_PARAMS.some((name) => !!params.get(name));
 }
 
-const transactionTypeValues: TransactionType[] = ["BUY", "SELL", "TRANSFER_IN", "TRANSFER_OUT", "DIVIDEND", "FEE"];
+interface TransactionFiltersProps {
+  assets: Pick<Asset, "id" | "name" | "isin" | "ticker" | "category">[];
+  /** Number of transactions that match the filters. */
+  total: number;
+}
 
-export function TransactionFilters({ assets }: TransactionFiltersProps) {
+/** Filters kept in the URL: each control shows its own state. */
+export function TransactionFilters({ assets, total }: TransactionFiltersProps) {
   const t = useTranslations("transactions");
+  const typeLabel = useTransactionTypeLabel();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const typeLabels: Record<string, string> = {
-    BUY: t("typeBuy"),
-    SELL: t("typeSell"),
-    DIVIDEND: t("typeDividend"),
-    FEE: t("typeFee"),
-    TRANSFER_IN: t("typeTransferIn"),
-    TRANSFER_OUT: t("typeTransferOut"),
+  const types = searchParams.get("types")?.split(",").filter(Boolean) ?? [];
+  const assetId = searchParams.get("assetId") ?? "";
+  const selectedAsset = assets.find((a) => a.id === assetId);
+
+  const setFilter = (name: FilterParam, value: string | undefined) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (value) params.set(name, value);
+    else params.delete(name);
+    // The filtered list starts again on its first page.
+    params.delete("page");
+    const query = params.toString();
+    router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
-
-  const currentTypes = searchParams.get("types")?.split(",").filter(Boolean) || [];
-  const currentAssetId = searchParams.get("assetId") || "";
-  const currentDateFrom = searchParams.get("dateFrom") || "";
-  const currentDateTo = searchParams.get("dateTo") || "";
-
-  const [dateFrom, setDateFrom] = useState<Date | undefined>(
-    currentDateFrom ? new Date(currentDateFrom) : undefined
-  );
-  const [dateTo, setDateTo] = useState<Date | undefined>(
-    currentDateTo ? new Date(currentDateTo) : undefined
-  );
-
-  const updateFilters = useCallback(
-    (updates: Record<string, string | undefined>) => {
-      const params = new URLSearchParams(searchParams.toString());
-
-      Object.entries(updates).forEach(([key, value]) => {
-        if (value) {
-          params.set(key, value);
-        } else {
-          params.delete(key);
-        }
-      });
-
-      // Reset to page 1 when filters change
-      params.delete("page");
-
-      router.push(`${pathname}?${params.toString()}`);
-    },
-    [searchParams, pathname, router]
-  );
 
   const toggleType = (type: TransactionType) => {
-    const newTypes = currentTypes.includes(type)
-      ? currentTypes.filter((t) => t !== type)
-      : [...currentTypes, type];
-
-    updateFilters({
-      types: newTypes.length > 0 ? newTypes.join(",") : undefined,
-    });
+    const next = types.includes(type) ? types.filter((x) => x !== type) : [...types, type];
+    setFilter("types", next.join(","));
   };
 
-  const handleAssetChange = (value: unknown) => {
-    const assetId = value as string | null;
-    updateFilters({ assetId: assetId || undefined });
+  const dateFilter = (name: "dateFrom" | "dateTo", label: string) => {
+    const value = searchParams.get(name);
+    return (
+      <DatePicker
+        value={value ? parseISO(value) : undefined}
+        onChange={(date) => setFilter(name, date && format(date, "yyyy-MM-dd"))}
+        placeholder={label}
+        aria-label={label}
+        clearable
+      />
+    );
   };
-
-  const handleDateFromChange = (date: Date | undefined) => {
-    setDateFrom(date);
-    updateFilters({
-      dateFrom: date ? format(date, "yyyy-MM-dd") : undefined,
-    });
-  };
-
-  const handleDateToChange = (date: Date | undefined) => {
-    setDateTo(date);
-    updateFilters({
-      dateTo: date ? format(date, "yyyy-MM-dd") : undefined,
-    });
-  };
-
-  const clearAllFilters = () => {
-    setDateFrom(undefined);
-    setDateTo(undefined);
-    router.push(pathname);
-  };
-
-  const hasFilters =
-    currentTypes.length > 0 ||
-    currentAssetId ||
-    currentDateFrom ||
-    currentDateTo;
-
-  const selectedAsset = assets.find((a) => a.id === currentAssetId);
 
   return (
-    <div className="space-y-4">
-      {/* Type filters */}
-      <div className="flex flex-wrap gap-2">
-        {transactionTypeValues.map((type) => (
-          <button
-            key={type}
-            onClick={() => toggleType(type)}
-            className={cn(
-              "px-3 py-1.5 text-sm font-medium rounded-full border transition-colors",
-              currentTypes.includes(type)
-                ? "bg-primary text-primary-foreground border-primary"
-                : "bg-card text-foreground border-border hover:bg-accent"
-            )}
-          >
-            {typeLabels[type]}
-          </button>
-        ))}
+    <div className="space-y-3">
+      {/* One line that scrolls sideways on phones, up to the screen edges */}
+      <div
+        role="group"
+        aria-label={t("type")}
+        className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 md:mx-0 md:flex-wrap md:px-0"
+      >
+        {TRANSACTION_TYPES.map((type) => {
+          const selected = types.includes(type);
+          return (
+            <button
+              key={type}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => toggleType(type)}
+              className={cn(
+                "h-9 shrink-0 rounded-full border px-3.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                selected
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-input bg-card text-foreground hover:bg-muted"
+              )}
+            >
+              {typeLabel(type)}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Asset and Date filters: stacked on mobile, inline from sm */}
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
-        {/* Asset Select — full width on mobile */}
-        <Select value={currentAssetId} onValueChange={handleAssetChange}>
-          <SelectTrigger className="w-full sm:w-[220px] h-9">
-            <SelectValue placeholder={t("allAssets")}>
-              {selectedAsset ? selectedAsset.name : t("allAssets")}
-            </SelectValue>
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <Select
+          value={assetId}
+          onValueChange={(value: unknown) => setFilter("assetId", (value as string) || undefined)}
+        >
+          <SelectTrigger aria-label={t("asset")} className="col-span-2 w-full md:col-span-1">
+            <SelectValue>{selectedAsset?.name ?? t("allAssets")}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="">{t("allAssets")}</SelectItem>
@@ -158,114 +117,25 @@ export function TransactionFilters({ assets }: TransactionFiltersProps) {
             ))}
           </SelectContent>
         </Select>
+        {dateFilter("dateFrom", t("fromDate"))}
+        {dateFilter("dateTo", t("toDate"))}
+      </div>
 
-        {/* Dates — 50/50 grid on mobile, inline from sm */}
-        <div className="grid grid-cols-2 gap-2 sm:contents">
-          <Popover>
-            <PopoverTrigger
-              className={cn(
-                "inline-flex items-center justify-start h-9 w-full sm:w-[150px] px-2.5 rounded-lg border border-input bg-transparent text-sm font-normal hover:bg-muted transition-colors",
-                !dateFrom && "text-muted-foreground"
-              )}
-            >
-              <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
-              <span className="truncate">
-                {dateFrom ? format(dateFrom, "dd/MM/yyyy") : t("fromDate")}
-              </span>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
-              <Calendar
-                mode="single"
-                selected={dateFrom}
-                defaultMonth={dateFrom}
-                onSelect={handleDateFromChange}
-              />
-            </PopoverContent>
-          </Popover>
-
-          <Popover>
-            <PopoverTrigger
-              className={cn(
-                "inline-flex items-center justify-start h-9 w-full sm:w-[150px] px-2.5 rounded-lg border border-input bg-transparent text-sm font-normal hover:bg-muted transition-colors",
-                !dateTo && "text-muted-foreground"
-              )}
-            >
-              <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
-              <span className="truncate">
-                {dateTo ? format(dateTo, "dd/MM/yyyy") : t("toDate")}
-              </span>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
-              <Calendar
-                mode="single"
-                selected={dateTo}
-                defaultMonth={dateTo}
-                onSelect={handleDateToChange}
-              />
-            </PopoverContent>
-          </Popover>
-        </div>
-
-        {/* Clear filters */}
-        {hasFilters && (
+      <div className="flex h-9 items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          {t("count", { count: total })}
+        </p>
+        {hasTransactionFilters(searchParams) && (
           <Button
-            variant="ghost"
+            variant="tertiary"
             size="sm"
-            onClick={clearAllFilters}
-            className="h-9 self-start sm:self-auto"
+            className="-mr-3"
+            onClick={() => router.push(pathname, { scroll: false })}
           >
-            <X className="h-4 w-4 mr-1" />
             {t("clearFilters")}
           </Button>
         )}
       </div>
-
-      {/* Active filters summary */}
-      {hasFilters && (
-        <div className="flex flex-wrap gap-2">
-          {currentTypes.map((type) => (
-            <Badge
-              key={type}
-              variant="secondary"
-              className="cursor-pointer"
-              onClick={() => toggleType(type as TransactionType)}
-            >
-              {typeLabels[type] || type}
-              <X className="h-3 w-3 ml-1" />
-            </Badge>
-          ))}
-          {selectedAsset && (
-            <Badge
-              variant="secondary"
-              className="cursor-pointer"
-              onClick={() => handleAssetChange("")}
-            >
-              {selectedAsset.name}
-              <X className="h-3 w-3 ml-1" />
-            </Badge>
-          )}
-          {dateFrom && (
-            <Badge
-              variant="secondary"
-              className="cursor-pointer"
-              onClick={() => handleDateFromChange(undefined)}
-            >
-              {t("fromDate")}: {format(dateFrom, "dd/MM/yyyy")}
-              <X className="h-3 w-3 ml-1" />
-            </Badge>
-          )}
-          {dateTo && (
-            <Badge
-              variant="secondary"
-              className="cursor-pointer"
-              onClick={() => handleDateToChange(undefined)}
-            >
-              {t("toDate")}: {format(dateTo, "dd/MM/yyyy")}
-              <X className="h-3 w-3 ml-1" />
-            </Badge>
-          )}
-        </div>
-      )}
     </div>
   );
 }

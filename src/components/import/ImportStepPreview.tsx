@@ -22,6 +22,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Notice } from "@/components/ui/notice";
+import { TransactionTypeTag } from "@/components/transactions/transaction-type";
 import { useFormatters } from "@/lib/use-formatters";
 import { cancelImport } from "@/actions/import";
 import type { ImportBatchSummary, ImportPreviewItem } from "@/types/import";
@@ -88,20 +90,20 @@ export function ImportStepPreview({
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 sm:grid-cols-3">
-            <div className="rounded-lg border p-3">
+            <div className="rounded-md border border-border p-3">
               <div className="text-2xl font-bold">{summary.totalEmails}</div>
               <div className="text-sm text-muted-foreground">{t("emailsFetched")}</div>
             </div>
-            <div className="rounded-lg border p-3">
-              <div className="text-2xl font-bold text-green-600">
+            <div className="rounded-md border border-border p-3">
+              <div className="text-2xl font-bold text-gain">
                 {summary.validTransactions}
               </div>
               <div className="text-sm text-muted-foreground">
                 {t("newTransactions")}
               </div>
             </div>
-            <div className="rounded-lg border p-3">
-              <div className="text-2xl font-bold text-yellow-600">
+            <div className="rounded-md border border-border p-3">
+              <div className="text-2xl font-bold text-amber-700 dark:text-amber-300">
                 {summary.duplicateTransactions}
               </div>
               <div className="text-sm text-muted-foreground">{t("duplicates")}</div>
@@ -109,14 +111,14 @@ export function ImportStepPreview({
           </div>
 
           {summary.errors.length > 0 && (
-            <div className="mt-4 rounded-md bg-yellow-50 p-3 dark:bg-yellow-900/20">
-              <div className="flex items-center gap-2 text-yellow-800 dark:text-yellow-200">
+            <Notice tone="warning" className="mt-4">
+              <div className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4" />
                 <span className="font-medium">
                   {t("parseErrors", { count: summary.errors.length })}
                 </span>
               </div>
-              <ul className="mt-2 space-y-1 text-sm text-yellow-700 dark:text-yellow-300">
+              <ul className="mt-2 space-y-1">
                 {summary.errors.map((err, idx) => (
                   <li key={idx} className="truncate">
                     <span className="font-medium">{err.subject?.slice(0, 50)}...</span>
@@ -125,7 +127,7 @@ export function ImportStepPreview({
                   </li>
                 ))}
               </ul>
-            </div>
+            </Notice>
           )}
         </CardContent>
       </Card>
@@ -144,85 +146,81 @@ export function ImportStepPreview({
               {t("noTransactionsFound")}
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-12">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-12">
+                    <Checkbox
+                      checked={allSelected}
+                      onCheckedChange={toggleAll}
+                      aria-label={t("selectAll")}
+                    />
+                  </TableHead>
+                  <TableHead>{t("columnDate")}</TableHead>
+                  <TableHead>{t("columnType")}</TableHead>
+                  <TableHead>{t("columnAsset")}</TableHead>
+                  <TableHead className="text-right">{t("columnShares")}</TableHead>
+                  <TableHead className="text-right">{t("columnAmount")}</TableHead>
+                  <TableHead>{t("columnStatus")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((item) => (
+                  <TableRow
+                    key={item.id}
+                    className={item.isDuplicate ? "opacity-50" : ""}
+                  >
+                    <TableCell>
                       <Checkbox
-                        checked={allSelected}
-                        onCheckedChange={toggleAll}
-                        aria-label="Select all"
+                        checked={selectedIds.has(item.id)}
+                        onCheckedChange={() => toggleItem(item.id)}
+                        disabled={item.isDuplicate}
+                        aria-label={t("selectItem", { name: item.transaction.name })}
                       />
-                    </TableHead>
-                    <TableHead>{t("columnDate")}</TableHead>
-                    <TableHead>{t("columnType")}</TableHead>
-                    <TableHead>{t("columnAsset")}</TableHead>
-                    <TableHead className="text-right">{t("columnShares")}</TableHead>
-                    <TableHead className="text-right">{t("columnAmount")}</TableHead>
-                    <TableHead>{t("columnStatus")}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {items.map((item) => (
-                    <TableRow
-                      key={item.id}
-                      className={item.isDuplicate ? "opacity-50" : ""}
-                    >
-                      <TableCell>
-                        <Checkbox
-                          checked={selectedIds.has(item.id)}
-                          onCheckedChange={() => toggleItem(item.id)}
-                          disabled={item.isDuplicate}
-                          aria-label={`Select ${item.transaction.name}`}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        {format(new Date(item.transaction.date), "dd/MM/yyyy")}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={getTypeVariant(item.transaction.type)}>
-                          {item.transaction.type}
+                    </TableCell>
+                    <TableCell>
+                      {format(new Date(item.transaction.date), "dd/MM/yyyy")}
+                    </TableCell>
+                    <TableCell>
+                      <TransactionTypeTag type={item.transaction.type} />
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <span className="font-medium truncate max-w-[200px]">
+                          {item.transaction.name}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {item.transaction.isin}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatShares(item.transaction.shares)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatCurrency(item.transaction.totalAmount)}
+                    </TableCell>
+                    <TableCell>
+                      {item.isDuplicate ? (
+                        <Badge variant="outline" className="text-amber-700 dark:text-amber-300">
+                          {t("statusDuplicate")}
                         </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col">
-                          <span className="font-medium truncate max-w-[200px]">
-                            {item.transaction.name}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {item.transaction.isin}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {formatShares(item.transaction.shares)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {formatCurrency(item.transaction.totalAmount)}
-                      </TableCell>
-                      <TableCell>
-                        {item.isDuplicate ? (
-                          <Badge variant="outline" className="text-yellow-600">
-                            {t("statusDuplicate")}
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="text-green-600">
-                            {t("statusNew")}
-                          </Badge>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                      ) : (
+                        <Badge variant="outline" className="text-gain">
+                          {t("statusNew")}
+                        </Badge>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>
 
       {/* Actions */}
-      <div className="flex justify-between">
+      <div className="flex flex-wrap justify-between gap-2">
         <div className="flex gap-2">
           <Button variant="outline" onClick={onBack}>
             <ArrowLeft className="mr-2 h-4 w-4" />
@@ -243,19 +241,4 @@ export function ImportStepPreview({
       </div>
     </div>
   );
-}
-
-function getTypeVariant(
-  type: string
-): "default" | "secondary" | "destructive" | "outline" {
-  switch (type) {
-    case "BUY":
-      return "default";
-    case "SELL":
-      return "destructive";
-    case "DIVIDEND":
-      return "secondary";
-    default:
-      return "outline";
-  }
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getFormattersFor, toIntlLocale } from "./formatters";
+import { gainTextClass, getFormattersFor, toIntlLocale } from "./formatters";
 
 describe("toIntlLocale", () => {
   it("maps app locales to Intl locales", () => {
@@ -21,6 +21,17 @@ describe("getFormattersFor", () => {
     expect(es.formatCurrency(12345.5)).toBe("12.345,50 €");
     expect(en.formatCurrency(12345.5)).toBe("€12,345.50");
     expect(es.formatCurrency(null)).toBe("—");
+  });
+
+  it("groups thousands from four digits on, in every locale", () => {
+    expect(es.formatCurrency(1500)).toBe("1.500,00 €");
+    expect(en.formatCurrency(1500)).toBe("€1,500.00");
+  });
+
+  it("formats weights unsigned with one decimal", () => {
+    expect(es.formatWeight(0.545)).toBe("54,5 %");
+    expect(en.formatWeight(0.545)).toBe("54.5%");
+    expect(en.formatWeight(null)).toBe("—");
   });
 
   it("formats signed percentages from ratios", () => {
@@ -45,5 +56,14 @@ describe("getFormattersFor", () => {
 
   it("reuses instances per locale", () => {
     expect(getFormattersFor("es")).toBe(es);
+  });
+});
+
+describe("gainTextClass", () => {
+  it("colors by the sign of the rounded amount", () => {
+    expect(gainTextClass(12.3)).toBe("text-gain");
+    expect(gainTextClass(-0.01)).toBe("text-loss");
+    expect(gainTextClass(0.004)).toBe("");
+    expect(gainTextClass(null)).toBe("");
   });
 });

@@ -4,7 +4,8 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { RefreshCw, Check, AlertCircle } from "lucide-react";
+import { SyncStatus } from "@/components/ui/sync-status";
+import { RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SSEEvent } from "@/types/price-refresh";
 
@@ -90,39 +91,12 @@ export function RefreshPricesButton() {
   return (
     <div className="flex items-center gap-2">
       {status === "syncing" && progress.total > 0 && (
-        <div
-          role="status"
-          className="hidden sm:flex items-center gap-1 px-2 py-1 rounded-md bg-primary/10"
-        >
-          <span className="text-[10px] font-mono text-primary uppercase tracking-wider">
-            {t("updatingCount", { updated: progress.updated, total: progress.total })}
-          </span>
-        </div>
+        <SyncStatus tone="progress" className="hidden sm:flex">
+          {t("updatingCount", { updated: progress.updated, total: progress.total })}
+        </SyncStatus>
       )}
-
-      {status === "success" && (
-        <div
-          role="status"
-          className="flex items-center gap-1 px-2 py-1 rounded-md bg-gain-muted"
-        >
-          <Check aria-hidden="true" className="h-3 w-3 text-gain" />
-          <span className="text-[10px] font-mono text-gain uppercase tracking-wider">
-            {t("synced")}
-          </span>
-        </div>
-      )}
-
-      {status === "error" && (
-        <div
-          role="status"
-          className="flex items-center gap-1 px-2 py-1 rounded-md bg-loss-muted"
-        >
-          <AlertCircle aria-hidden="true" className="h-3 w-3 text-loss" />
-          <span className="text-[10px] font-mono text-loss uppercase tracking-wider">
-            {t("error")}
-          </span>
-        </div>
-      )}
+      {status === "success" && <SyncStatus tone="success">{t("synced")}</SyncStatus>}
+      {status === "error" && <SyncStatus tone="error">{t("error")}</SyncStatus>}
 
       {/* Matches the sibling add button: h-9 w-9 rounded-lg header action */}
       <Button
@@ -139,8 +113,8 @@ export function RefreshPricesButton() {
         }
         className={cn(
           "rounded-lg border-border transition-all duration-300",
-          "hover:border-primary/50 hover:bg-primary/5 hover:text-primary",
-          status === "syncing" && "border-primary bg-primary/10 text-primary"
+          "hover:border-primary/50 hover:bg-primary/5 hover:text-primary-text",
+          status === "syncing" && "border-primary bg-primary/10 text-primary-text"
         )}
       >
         <RefreshCw

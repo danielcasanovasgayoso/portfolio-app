@@ -1,7 +1,7 @@
 import { AlertTriangle } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { SubPageHeader } from "@/components/layout/PageHeader";
+import { SubPageHeader, SubPageMain } from "@/components/layout/PageHeader";
 import { SaleSimulator } from "@/components/portfolio/SaleSimulator";
 import { getTaxReport, type TaxPosition, type TaxYear } from "@/services/tax-report.service";
 import { requireAuth } from "@/lib/auth";
@@ -31,7 +31,7 @@ export default async function TaxPage() {
         backLabel={t("backToInvestments")}
       />
 
-      <main className="p-4 space-y-4 max-w-5xl mx-auto">
+      <SubPageMain>
         <div className="grid gap-4 sm:grid-cols-2">
           <SummaryCard
             title={t("realizedIn", { year: String(current.year) })}
@@ -64,12 +64,12 @@ export default async function TaxPage() {
                     className="flex items-start justify-between gap-4 py-2.5 border-b border-border last:border-0 text-sm"
                   >
                     <span className="min-w-0">
-                      <span className="block truncate font-medium">{w.assetName}</span>
+                      <span className="block font-medium line-clamp-2">{w.assetName}</span>
                       <span className="block text-xs text-muted-foreground">
                         {formatDate(w.date)} · {t(w.direction === "IN" ? "noOrigin" : "noDestination")}
                       </span>
                     </span>
-                    <span className="shrink-0 font-mono tabular-nums sensitive-amount">
+                    <span className="shrink-0 tabular-nums sensitive-amount">
                       {formatCurrency(w.amount)}
                     </span>
                   </li>
@@ -104,7 +104,7 @@ export default async function TaxPage() {
                     className="flex items-start justify-between gap-4 py-3 border-b border-border last:border-0"
                   >
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">{p.name}</span>
+                      <span className="block text-sm font-medium line-clamp-2">{p.name}</span>
                       <AmountPair
                         first={t("costAmount", { amount: formatCurrency(p.cost) })}
                         second={t("valueAmount", { amount: formatCurrency(p.marketValue) })}
@@ -120,8 +120,8 @@ export default async function TaxPage() {
 
         {years.length === 0 ? (
           <Card>
-            <CardContent className="p-6">
-              <p className="text-sm text-muted-foreground text-center">{t("noSales")}</p>
+            <CardContent>
+              <p className="py-6 text-center text-sm text-muted-foreground">{t("noSales")}</p>
             </CardContent>
           </Card>
         ) : (
@@ -129,7 +129,7 @@ export default async function TaxPage() {
         )}
 
         <p className="px-1 text-xs text-muted-foreground">{t("disclaimer")}</p>
-      </main>
+      </SubPageMain>
     </div>
   );
 }
@@ -141,7 +141,7 @@ function Gain({ value, className }: { value: number; className?: string }) {
   return (
     <span
       className={cn(
-        "whitespace-nowrap font-mono font-semibold tabular-nums sensitive-amount",
+        "whitespace-nowrap font-semibold tabular-nums sensitive-amount",
         cents > 0 && "text-gain",
         cents < 0 && "text-loss",
         className
@@ -184,7 +184,7 @@ function SummaryCard({
         <Gain value={gain} className="block text-2xl" />
         <p className="flex justify-between gap-4 text-sm text-muted-foreground">
           <span>{taxLabel}</span>
-          <span className="shrink-0 whitespace-nowrap font-mono font-semibold tabular-nums sensitive-amount">
+          <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums sensitive-amount">
             {formatCurrency(tax)}
           </span>
         </p>
@@ -217,7 +217,7 @@ async function YearCard({ year }: { year: TaxYear }) {
               className="flex items-start justify-between gap-4 py-3 border-b border-border last:border-0"
             >
               <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">{s.assetName}</span>
+                <span className="block text-sm font-medium line-clamp-2">{s.assetName}</span>
                 <span className="block text-xs text-muted-foreground">
                   {formatDate(s.date)}
                   {s.incomplete && ` · ${t("incomplete")}`}

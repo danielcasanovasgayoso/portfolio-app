@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Mail, CheckCircle, XCircle, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Mail, CheckCircle, AlertCircle, Loader2 } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -49,17 +49,17 @@ export function GmailConnectCard({
             <div className="flex items-center gap-2 text-sm">
               {canFetch ? (
                 <>
-                  <CheckCircle className="h-4 w-4 text-green-500" />
+                  <CheckCircle className="h-4 w-4 text-gain" />
                   <span>{t("connected")}</span>
                 </>
               ) : (
                 <>
-                  <XCircle className="h-4 w-4 text-yellow-500" />
+                  <AlertCircle className="h-4 w-4 text-amber-500" />
                   <span>{t("connectedNeedRefresh")}</span>
                 </>
               )}
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 variant="outline"
                 onClick={handleDisconnect}
@@ -73,7 +73,7 @@ export function GmailConnectCard({
               {!canFetch && (
                 <a
                   href="/api/auth/gmail"
-                  className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
+                  className={buttonVariants()}
                 >
                   {t("reconnect")}
                 </a>
@@ -87,7 +87,7 @@ export function GmailConnectCard({
             </p>
             <a
               href="/api/auth/gmail"
-              className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
+              className={buttonVariants()}
             >
               <Mail className="mr-2 h-4 w-4" />
               {t("connectGmail")}
