@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import { deleteProperty } from "@/actions/real-estate";
 
 export function PropertyActions({ propertyId }: { propertyId: string }) {
@@ -36,13 +37,13 @@ export function PropertyActions({ propertyId }: { propertyId: string }) {
       <Link
         href={`/real-estate/${propertyId}/edit`}
         aria-label={t("edit")}
-        className={buttonVariants({ variant: "outline", size: "icon" })}
+        className={cn(buttonVariants({ variant: "outline", size: "icon-sm" }))}
       >
         <Pencil className="h-4 w-4" />
       </Link>
       <Button
         variant="outline"
-        size="icon"
+        size="icon-sm"
         onClick={() => setOpen(true)}
         aria-label={tCommon("delete")}
       >

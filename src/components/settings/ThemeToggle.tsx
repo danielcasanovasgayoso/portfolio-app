@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/segmented";
 import { updateTheme } from "@/actions/settings";
-import { Sun, Moon, Monitor, Loader2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Sun, Moon, Monitor } from "lucide-react";
 
 interface ThemeToggleProps {
   currentTheme: string;
@@ -47,27 +46,20 @@ export function ThemeToggle({ currentTheme }: ThemeToggleProps) {
   };
 
   return (
-    <div className="flex gap-2">
-      {themes.map(({ value, icon: Icon, labelKey }) => (
-        <Button
-          key={value}
-          variant={theme === value ? "default" : "outline"}
-          size="sm"
-          onClick={() => handleThemeChange(value)}
-          disabled={isLoading}
-          className={cn(
-            "flex-1 gap-2",
-            theme === value && "pointer-events-none"
-          )}
-        >
-          {isLoading && theme === value ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Icon className="h-4 w-4" />
-          )}
-          <span className="hidden sm:inline">{t(labelKey)}</span>
-        </Button>
-      ))}
-    </div>
+    <Segmented
+      label={t("appearance")}
+      value={theme}
+      onChange={handleThemeChange}
+      disabled={isLoading}
+      options={themes.map(({ value, icon: Icon, labelKey }) => ({
+        value,
+        label: (
+          <>
+            <Icon className="h-4 w-4" aria-hidden />
+            {t(labelKey)}
+          </>
+        ),
+      }))}
+    />
   );
 }

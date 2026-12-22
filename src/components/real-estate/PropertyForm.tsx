@@ -230,7 +230,7 @@ export function PropertyForm({ property }: { property?: PropertyDetail }) {
                 </FormItem>
               )}
             />
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 items-end gap-4">
               <FormField
                 control={form.control}
                 name="vatRatePct"
@@ -283,14 +283,14 @@ export function PropertyForm({ property }: { property?: PropertyDetail }) {
             {owners.fields.map((field, idx) => (
               <div key={field.id} className="space-y-2">
                 <div className="flex items-end gap-2">
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-1 space-y-2">
                     <Label className="text-xs">{t("ownerName")}</Label>
                     <Input
                       placeholder={t("ownerNamePlaceholder")}
                       {...form.register(`owners.${idx}.name`)}
                     />
                   </div>
-                  <div className="w-28">
+                  <div className="w-24 space-y-2">
                     <Label className="text-xs">{t("share")} (%)</Label>
                     <Input
                       type="text"
@@ -347,11 +347,10 @@ export function PropertyForm({ property }: { property?: PropertyDetail }) {
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
               {t("mortgage")}
-              <label className="flex items-center gap-2 text-sm font-normal">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4"
-                  {...form.register("hasMortgage")}
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-normal">
+                <Checkbox
+                  checked={hasMortgage}
+                  onCheckedChange={(checked) => form.setValue("hasMortgage", checked === true)}
                 />
                 {t("hasMortgage")}
               </label>
@@ -359,7 +358,7 @@ export function PropertyForm({ property }: { property?: PropertyDetail }) {
           </CardHeader>
           {hasMortgage && (
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 items-end gap-4">
                 <FormField
                   control={form.control}
                   name="loanAmount"

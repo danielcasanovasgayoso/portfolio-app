@@ -10,6 +10,7 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-container: var(--primary-container);
+  --color-primary-text: var(--primary-text);
   
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -46,6 +47,7 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-control: var(--control);
 
   /* Typography Scales */
   --text-display-lg: 3.5rem;
@@ -79,6 +81,8 @@
   --primary: #4648D4;
   --primary-foreground: #FFFFFF;
   --primary-container: #6063EE;
+  /* Primary as text or icon on a surface (the fill is too dark for that in dark mode). */
+  --primary-text: #4648D4;
   
   --background: #FCF8FF;
   --foreground: #181445;
@@ -98,7 +102,8 @@
   --on-error-container: #410002;
   
   --outline-variant: rgba(24, 20, 69, 0.2); 
-  --border: transparent;
+  /* Hairline for dividers and card edges. */
+  --border: rgba(24, 20, 69, 0.09);
   
   --card: #FFFFFF;
   --card-foreground: #181445;
@@ -112,21 +117,31 @@
   --accent-foreground: #181445;
   --destructive: #BA1A1A;
   --destructive-foreground: #FFFFFF;
-  --input: #F6F2FF;
+  /* Edge of text fields and selects. */
+  --input: #D5D0EA;
+  /* Edge of controls that are only an outline (checkbox): 3:1 or more. */
+  --control: #7D7A9E;
   --ring: #4648D4;
 
-  --gain: #00c853;
-  --loss: #ff3b30;
-  --gain-muted: rgba(0, 200, 83, 0.1);
-  --loss-muted: rgba(255, 59, 48, 0.1);
+  /* 4.5:1 or more on every light surface, so they can color text. */
+  --gain: #00804C;
+  --loss: #C9252D;
+  --gain-muted: rgba(0, 128, 76, 0.1);
+  --loss-muted: rgba(201, 37, 45, 0.1);
 
-  --shadow-ambient: 0px 10px 40px -10px rgba(70, 72, 212, 0.15);
+  /* Series colors. Checked for color-blind separation and 3:1 contrast. */
+  --series-investments: #4648D4;
+  --series-real-estate: #0D9488;
+  --series-wallet: #D97706;
+
+  --shadow-ambient: 0px 1px 2px rgba(24, 20, 69, 0.04), 0px 8px 24px -12px rgba(70, 72, 212, 0.14);
 }
 
 .dark {
   --primary: #6063EE;
   --primary-foreground: #FFFFFF;
   --primary-container: #4648D4;
+  --primary-text: #A3A5FF;
   
   --background: #06060C;
   --foreground: #F6F2FF;
@@ -146,7 +161,7 @@
   --on-error-container: #FFDAD6;
   
   --outline-variant: rgba(246, 242, 255, 0.1); 
-  --border: transparent;
+  --border: rgba(246, 242, 255, 0.09);
   
   --card: #0F0F1A;
   --card-foreground: #F6F2FF;
@@ -160,21 +175,45 @@
   --accent-foreground: #F6F2FF;
   --destructive: #ff5252;
   --destructive-foreground: #FFFFFF;
-  --input: #151525;
+  --input: #2E2E4A;
+  --control: #8A8AAE;
   --ring: #6063EE;
 
-  --gain: #00e676;
-  --loss: #ff5252;
-  --gain-muted: rgba(0, 230, 118, 0.15);
-  --loss-muted: rgba(255, 82, 82, 0.15);
+  --gain: #2EDB8F;
+  --loss: #FF7A7A;
+  --gain-muted: rgba(46, 219, 143, 0.15);
+  --loss-muted: rgba(255, 122, 122, 0.15);
+
+  --series-investments: #7C7FF5;
+  --series-real-estate: #0D9F8F;
+  --series-wallet: #D97706;
 
   --shadow-ambient: 0px 10px 40px -10px rgba(96, 99, 238, 0.08); /* Indigo void glow */
+}
+
+/* The hero is dark in both themes. It redefines the tokens its content uses, so
+   text, chart and controls keep their contrast along the whole gradient. Out of
+   any layer and after `.dark`, which is set on the same element. */
+.bg-hero-gradient {
+  --foreground: #FFFFFF;
+  --muted-foreground: #D6D4F5;
+  --primary-text: #FFFFFF;
+  --muted: rgba(255, 255, 255, 0.1);
+  --card: rgba(255, 255, 255, 0.2);
+  --border: rgba(255, 255, 255, 0.16);
+  --gain: #7CF5BD;
+  --loss: #FFC2BD;
+  --series-investments: #B4B6FF;
+  --series-real-estate: #5EEAD4;
+  --series-wallet: #FBBF24;
+  background: linear-gradient(135deg, #1E1B4B 0%, #4338CA 100%);
+  color: white;
 }
 
 /* Base styling */
 @layer base {
   *, *::before, *::after {
-    @apply border-transparent;
+    @apply border-border;
   }
 
   html {
@@ -227,9 +266,12 @@
 
 /* Utilities */
 @layer utilities {
-  .bg-hero-gradient {
-    background: linear-gradient(135deg, #1E1B4B 0%, #4F46E5 100%);
-    color: white;
+  /* Horizontal scroller without a visible scrollbar (filter chips). */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 
   .ghost-border {

@@ -22,52 +22,45 @@ interface AllocationBreakdownProps {
  * Makes relative sizing — e.g. an oversized cash position — scannable instantly.
  */
 export function AllocationBreakdown({ items }: AllocationBreakdownProps) {
-  const { formatCurrency } = useFormatters();
+  const { formatCurrency, formatWeight } = useFormatters();
   const t = useTranslations("portfolio");
 
   const total = items.reduce((sum, i) => sum + i.value, 0);
   if (total <= 0 || items.length === 0) return null;
 
   const rows = items
-    .map((i) => ({ ...i, percent: (i.value / total) * 100 }))
-    .sort((a, b) => b.percent - a.percent);
+    .map((i) => ({ ...i, weight: i.value / total }))
+    .sort((a, b) => b.weight - a.weight);
 
   return (
-    <article className="bg-card rounded-xl shadow-ambient p-6 sm:p-8">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <span className="label-sm">{t("allocationByWeight")}</span>
-      </div>
+    <article className="rounded-xl bg-card p-5 shadow-ambient sm:p-8">
+      <h2 className="label-sm mb-5">{t("allocationByWeight")}</h2>
 
-      {/* Per-holding weight bars */}
+      {/* Phones: name and weight over a full-width bar, so names are readable.
+          From `sm`: one line per holding, with its value. */}
       <ul className="space-y-3.5">
         {rows.map((r) => (
           <li
             key={r.id}
-            className="grid grid-cols-[minmax(0,1fr)_5rem_3.5rem] items-center gap-3 sm:grid-cols-[minmax(14rem,1fr)_minmax(12rem,0.9fr)_3.5rem_8rem] sm:gap-4"
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 text-sm sm:grid-cols-[minmax(14rem,1fr)_minmax(12rem,0.9fr)_3.5rem_7rem] sm:gap-x-4"
           >
-            <span className="min-w-0 truncate text-[13px] font-medium text-foreground sm:text-sm">
-              {r.name}
-            </span>
-            <div
-              className="relative h-1.5 min-w-0 overflow-hidden rounded-full"
-              style={{
-                backgroundColor:
-                  "color-mix(in srgb, var(--foreground) 12%, transparent)",
-              }}
+            <span className="min-w-0 truncate font-medium text-foreground">{r.name}</span>
+            <span
+              aria-hidden
+              className="order-last col-span-2 h-1.5 overflow-hidden rounded-full bg-muted sm:order-none sm:col-span-1"
             >
-              <div
-                className="absolute inset-y-0 left-0 rounded-full"
+              <span
+                className="block h-full rounded-full"
                 style={{
-                  width: `${Math.max(Math.min(r.percent, 100), 1.5)}%`,
+                  width: `${Math.max(Math.min(r.weight * 100, 100), 1.5)}%`,
                   backgroundColor: r.color,
                 }}
               />
-            </div>
-            <span className="text-right text-[13px] font-bold tabular-nums text-foreground sm:text-sm">
-              {r.percent.toFixed(1)}%
             </span>
-            <span className="hidden whitespace-nowrap text-right font-mono text-sm text-muted-foreground tabular-nums sm:block sensitive-amount">
+            <span className="text-right font-semibold text-foreground tabular-nums">
+              {formatWeight(r.weight)}
+            </span>
+            <span className="hidden text-right whitespace-nowrap text-muted-foreground tabular-nums sm:block sensitive-amount">
               {formatCurrency(r.value)}
             </span>
           </li>

@@ -47,10 +47,7 @@ export function AssetCategorySelect({
 
   return (
     <Select value={category} onValueChange={handleChange} disabled={isPending}>
-      <SelectTrigger
-        aria-label={t("category")}
-        className="h-8 w-auto gap-1.5 text-xs font-semibold uppercase"
-      >
+      <SelectTrigger size="sm" aria-label={t("category")} className="shrink-0">
         <SelectValue>{labels[category]}</SelectValue>
       </SelectTrigger>
       <SelectContent align="end">

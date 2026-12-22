@@ -106,7 +106,7 @@ export function McpAccess({ serverUrl, tokens, grants }: McpAccessProps) {
       {grants && grants.length > 0 && (
         <div className="space-y-1.5">
           <p className="text-xs font-medium text-muted-foreground">{t("mcpConnectedApps")}</p>
-          <ul className="divide-y divide-border/60 rounded-md border border-border/60">
+          <ul className="divide-y divide-border rounded-md border border-border">
             {grants.map((grant) => (
               <li key={grant.clientId} className="flex items-center gap-3 px-3 py-2">
                 <div className="flex-1 min-w-0">
@@ -150,7 +150,7 @@ export function McpAccess({ serverUrl, tokens, grants }: McpAccessProps) {
         )}
 
         {tokens.length > 0 ? (
-          <ul className="divide-y divide-border/60 rounded-md border border-border/60">
+          <ul className="divide-y divide-border rounded-md border border-border">
             {tokens.map((token) => (
               <li key={token.id} className="flex items-center gap-3 px-3 py-2">
                 <div className="flex-1 min-w-0">
@@ -193,10 +193,10 @@ export function McpAccess({ serverUrl, tokens, grants }: McpAccessProps) {
             onChange={(e) => setName(e.target.value)}
             placeholder={t("mcpTokenNamePlaceholder")}
             maxLength={60}
-            className="flex-1 h-9"
+            className="flex-1"
             aria-label={t("mcpTokenName")}
           />
-          <Button type="submit" size="sm" disabled={creating || !name.trim()}>
+          <Button type="submit" className="gap-1.5 px-4" disabled={creating || !name.trim()}>
             {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
             {t("mcpCreateToken")}
           </Button>

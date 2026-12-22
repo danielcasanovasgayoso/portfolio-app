@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { format, subMonths } from "date-fns";
-import { Calendar as CalendarIcon, Loader2, Download } from "lucide-react";
+import { subMonths } from "date-fns";
+import { Loader2, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
 import {
   Card,
   CardContent,
@@ -13,11 +12,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Notice } from "@/components/ui/notice";
 import { Label } from "@/components/ui/label";
 import {
   fetchGmailTransactions,
@@ -85,53 +81,25 @@ export function ImportStepFetch({ canFetch, onComplete }: ImportStepFetchProps) 
       </CardHeader>
       <CardContent className="space-y-4">
         {!canFetch ? (
-          <div className="rounded-md bg-yellow-50 p-4 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-200">
-            {t("connectFirst")}
-          </div>
+          <Notice tone="warning">{t("connectFirst")}</Notice>
         ) : (
           <>
             <div className="space-y-2">
               <Label>{t("afterDateLabel")}</Label>
-              <Popover>
-                <PopoverTrigger className="flex h-10 w-full items-center justify-start rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {afterDate ? (
-                    format(afterDate, "PPP")
-                  ) : (
-                    <span className="text-muted-foreground">{t("allTime")}</span>
-                  )}
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={afterDate}
-                    defaultMonth={afterDate}
-                    onSelect={setAfterDate}
-                    initialFocus
-                  />
-                  {afterDate && (
-                    <div className="border-t p-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="w-full"
-                        onClick={() => setAfterDate(undefined)}
-                      >
-                        {t("clearDate")}
-                      </Button>
-                    </div>
-                  )}
-                </PopoverContent>
-              </Popover>
+              <DatePicker
+                value={afterDate}
+                onChange={setAfterDate}
+                placeholder={t("allTime")}
+                aria-label={t("afterDateLabel")}
+                clearable
+              />
               <p className="text-xs text-muted-foreground">
                 {t("afterDateHelp")}
               </p>
             </div>
 
             {error && (
-              <div className="rounded-md bg-destructive/10 p-4 text-destructive">
-                {error}
-              </div>
+              <Notice tone="error">{error}</Notice>
             )}
 
             <Button

@@ -34,6 +34,8 @@ export interface Formatters {
   formatCurrency(value: number | null | undefined): string;
   /** Signed percentage from a ratio: 0.1234 → "+12.34%". */
   formatPercent(value: number | null | undefined): string;
+  /** Unsigned share of a total from a ratio: 0.545 → "54.5%". */
+  formatWeight(value: number | null | undefined): string;
   formatNumber(value: number | null | undefined): string;
   formatShares(value: number | null | undefined): string;
   /** Date-only value (YYYY-MM-DD or ISO) → "05 Mar 2026". */
@@ -46,12 +48,20 @@ function buildFormatters(intlLocale: string): Formatters {
     currency: "EUR",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
+    // Spanish leaves four-digit amounts ungrouped by default ("1500,00 €"),
+    // which reads as a different scale next to "24.550,00 €" in a list.
+    useGrouping: "always",
   });
   const percent = new Intl.NumberFormat(intlLocale, {
     style: "percent",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
     signDisplay: "exceptZero",
+  });
+  const weight = new Intl.NumberFormat(intlLocale, {
+    style: "percent",
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
   });
   const number = new Intl.NumberFormat(intlLocale, {
     minimumFractionDigits: 2,
@@ -76,6 +86,8 @@ function buildFormatters(intlLocale: string): Formatters {
       value == null ? "—" : normalizeSpaces(currency.format(value)),
     formatPercent: (value) =>
       value == null ? "—" : normalizeSpaces(percent.format(value)),
+    formatWeight: (value) =>
+      value == null ? "—" : normalizeSpaces(weight.format(value)),
     formatNumber: (value) =>
       value == null ? "—" : normalizeSpaces(number.format(value)),
     formatShares: (value) =>
@@ -101,6 +113,9 @@ export function getFormattersFor(locale: string | null | undefined): Formatters 
   return f;
 }
 
-export function getGainClass(value: number): "positive" | "negative" {
-  return value >= 0 ? "positive" : "negative";
+/** Text color for a gain or loss, judged on the two decimals that are shown. */
+export function gainTextClass(value: number | null | undefined): string {
+  const cents = Math.round((value ?? 0) * 100);
+  if (cents === 0) return "";
+  return cents > 0 ? "text-gain" : "text-loss";
 }

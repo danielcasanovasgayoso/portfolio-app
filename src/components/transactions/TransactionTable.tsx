@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { ReceiptText } from "lucide-react";
 import { useFormatters } from "@/lib/use-formatters";
-import { cn } from "@/lib/utils";
 import {
   Table,
   TableBody,
@@ -12,96 +12,42 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Badge } from "@/components/ui/badge";
+import { TransactionActions } from "./TransactionActions";
 import { TransactionRow } from "./TransactionRow";
 import { TransactionForm } from "./TransactionForm";
 import { DeleteTransactionDialog } from "./DeleteTransactionDialog";
+import { TransactionTypeTag } from "./transaction-type";
 import type { SerializedTransaction } from "@/types/transaction";
 import type { Asset } from "@prisma/client";
 
 interface TransactionTableProps {
   transactions: SerializedTransaction[];
   assets: Pick<Asset, "id" | "name" | "isin" | "ticker" | "category">[];
+  /** Whether the list is filtered, to explain why it is empty. */
+  filtered?: boolean;
   onTransactionChange?: () => void;
 }
-
-const typeColors: Record<string, string> = {
-  BUY: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
-  SELL: "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20",
-  DIVIDEND: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",
-  FEE: "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20",
-  TRANSFER_IN: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20",
-  TRANSFER_OUT: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20",
-};
-
-const typeLabels: Record<string, string> = {
-  BUY: "Buy",
-  SELL: "Sell",
-  TRANSFER_IN: "Transfer in",
-  TRANSFER_OUT: "Transfer out",
-  DIVIDEND: "Dividend",
-  FEE: "Fee",
-};
 
 export function TransactionTable({
   transactions,
   assets,
+  filtered = false,
   onTransactionChange,
 }: TransactionTableProps) {
   const { formatCurrency, formatShares, formatDate } = useFormatters();
-  const [editingTransaction, setEditingTransaction] =
-    useState<SerializedTransaction | null>(null);
-  const [deletingTransaction, setDeletingTransaction] =
-    useState<SerializedTransaction | null>(null);
-
-  const handleEdit = (transaction: SerializedTransaction) => {
-    setEditingTransaction(transaction);
-  };
-
-  const handleDelete = (transaction: SerializedTransaction) => {
-    setDeletingTransaction(transaction);
-  };
-
-  const handleEditClose = () => {
-    setEditingTransaction(null);
-  };
-
-  const handleDeleteClose = () => {
-    setDeletingTransaction(null);
-  };
-
-  const handleSuccess = () => {
-    onTransactionChange?.();
-  };
+  const t = useTranslations("transactions");
+  const [editing, setEditing] = useState<SerializedTransaction | null>(null);
+  const [deleting, setDeleting] = useState<SerializedTransaction | null>(null);
 
   if (transactions.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-12 text-center">
-        <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center mb-4">
-          <svg
-            className="h-8 w-8 text-muted-foreground"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={1.5}
-              d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-            />
-          </svg>
+      <div className="flex flex-col items-center rounded-xl bg-card px-4 py-12 text-center shadow-ambient">
+        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-muted">
+          <ReceiptText className="h-6 w-6 text-muted-foreground" aria-hidden />
         </div>
-        <h3 className="text-lg font-semibold mb-2">No transactions found</h3>
-        <p className="text-muted-foreground max-w-sm">
-          No transactions match your current filters. Try adjusting your filters
-          or add a new transaction.
+        <h2 className="mb-1 text-lg font-semibold">{t("emptyTitle")}</h2>
+        <p className="max-w-sm text-sm text-muted-foreground">
+          {filtered ? t("emptyFiltered") : t("emptyDescription")}
         </p>
       </div>
     );
@@ -109,122 +55,105 @@ export function TransactionTable({
 
   return (
     <>
-      {/* Mobile view - Cards */}
-      <div className="md:hidden space-y-3">
+      {/* Phones: one compact row per transaction */}
+      <ul className="divide-y divide-border overflow-hidden rounded-xl bg-card shadow-ambient md:hidden">
         {transactions.map((transaction) => (
           <TransactionRow
             key={transaction.id}
             transaction={transaction}
-            onEdit={handleEdit}
-            onDelete={handleDelete}
+            onEdit={setEditing}
+            onDelete={setDeleting}
           />
         ))}
-      </div>
+      </ul>
 
-      {/* Desktop view - Table */}
-      <div className="hidden md:block rounded-lg border border-border overflow-hidden">
+      <div className="hidden overflow-hidden rounded-xl bg-card shadow-ambient md:block">
         <Table>
           <TableHeader>
-            <TableRow className="bg-muted/50">
-              <TableHead className="w-[100px]">Date</TableHead>
-              <TableHead className="w-[100px]">Type</TableHead>
-              <TableHead>Asset</TableHead>
-              <TableHead className="text-right">Shares</TableHead>
-              <TableHead className="text-right">Price</TableHead>
-              <TableHead className="text-right">Total</TableHead>
-              <TableHead className="text-right">Fees</TableHead>
-              <TableHead className="w-[50px]"></TableHead>
+            <TableRow className="bg-muted/50 hover:bg-muted/50">
+              <TableHead className="pl-5">{t("date")}</TableHead>
+              <TableHead>{t("type")}</TableHead>
+              <TableHead>{t("asset")}</TableHead>
+              <TableHead className="text-right">{t("shares")}</TableHead>
+              <TableHead className="text-right">{t("price")}</TableHead>
+              <TableHead className="text-right">{t("fees")}</TableHead>
+              <TableHead className="text-right">{t("total")}</TableHead>
+              <TableHead className="w-12">
+                <span className="sr-only">{t("actions")}</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {transactions.map((transaction) => {
-              const typeColor =
-                typeColors[transaction.type] || typeColors.BUY;
-              const typeLabel =
-                typeLabels[transaction.type] || transaction.type;
-
-              return (
-                <TableRow key={transaction.id}>
-                  <TableCell className="font-medium tabular-nums">
-                    {formatDate(transaction.date)}
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant="outline"
-                      className={cn("text-[11px] font-medium border", typeColor)}
-                    >
-                      {typeLabel}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="max-w-[200px]">
-                      <p className="font-medium truncate">
-                        {transaction.asset.name}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {transaction.asset.ticker || transaction.asset.isin}
-                      </p>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatShares(Number(transaction.shares))}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {transaction.pricePerShare
-                      ? formatCurrency(Number(transaction.pricePerShare))
-                      : "—"}
-                  </TableCell>
-                  <TableCell className="text-right font-medium tabular-nums">
-                    {formatCurrency(Number(transaction.totalAmount))}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums text-muted-foreground">
-                    {Number(transaction.fees) > 0
-                      ? formatCurrency(Number(transaction.fees))
-                      : "—"}
-                  </TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger className="inline-flex items-center justify-center h-8 w-8 rounded-lg hover:bg-muted transition-colors">
-                        <MoreHorizontal className="h-4 w-4" />
-                        <span className="sr-only">Actions</span>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => handleEdit(transaction)}>
-                          <Pencil className="h-4 w-4 mr-2" />
-                          Edit
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => handleDelete(transaction)}
-                          className="text-destructive focus:text-destructive"
-                        >
-                          <Trash2 className="h-4 w-4 mr-2" />
-                          Delete
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
+            {transactions.map((transaction) => (
+              <TableRow key={transaction.id}>
+                <TableCell className="pl-5 tabular-nums text-muted-foreground">
+                  {formatDate(transaction.date)}
+                </TableCell>
+                <TableCell>
+                  <TransactionTypeTag type={transaction.type} />
+                </TableCell>
+                {/* Takes the room the other columns leave, then truncates. */}
+                <TableCell className="w-full max-w-0">
+                  <p className="truncate font-medium" title={transaction.asset.name}>
+                    {transaction.asset.name}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {transaction.asset.ticker || transaction.asset.isin}
+                  </p>
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {transaction.shares > 0 ? (
+                    <span className="sensitive-amount">{formatShares(transaction.shares)}</span>
+                  ) : (
+                    "—"
+                  )}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {transaction.pricePerShare ? (
+                    <span className="sensitive-amount">
+                      {formatCurrency(transaction.pricePerShare)}
+                    </span>
+                  ) : (
+                    "—"
+                  )}
+                </TableCell>
+                <TableCell className="text-right tabular-nums text-muted-foreground">
+                  {transaction.fees ? (
+                    <span className="sensitive-amount">{formatCurrency(transaction.fees)}</span>
+                  ) : (
+                    "—"
+                  )}
+                </TableCell>
+                <TableCell className="text-right font-semibold tabular-nums">
+                  <span className="sensitive-amount">
+                    {formatCurrency(transaction.totalAmount)}
+                  </span>
+                </TableCell>
+                <TableCell className="py-1">
+                  <TransactionActions
+                    onEdit={() => setEditing(transaction)}
+                    onDelete={() => setDeleting(transaction)}
+                  />
+                </TableCell>
+              </TableRow>
+            ))}
           </TableBody>
         </Table>
       </div>
 
-      {/* Edit Dialog */}
       <TransactionForm
-        open={!!editingTransaction}
-        onOpenChange={(open) => !open && handleEditClose()}
-        transaction={editingTransaction}
+        open={!!editing}
+        onOpenChange={(open) => !open && setEditing(null)}
+        transaction={editing}
         assets={assets}
-        onSuccess={handleSuccess}
+        onSuccess={onTransactionChange}
       />
 
-      {/* Delete Dialog */}
       <DeleteTransactionDialog
-        open={!!deletingTransaction}
-        onOpenChange={(open) => !open && handleDeleteClose()}
-        transaction={deletingTransaction}
-        onSuccess={handleSuccess}
+        open={!!deleting}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        transaction={deleting}
+        onSuccess={onTransactionChange}
       />
     </>
   );

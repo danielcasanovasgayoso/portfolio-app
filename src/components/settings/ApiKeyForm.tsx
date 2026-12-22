@@ -14,6 +14,7 @@ interface ApiKeyFormProps {
 
 export function ApiKeyForm({ type, currentKey }: ApiKeyFormProps) {
   const t = useTranslations("settings");
+  const tCommon = useTranslations("common");
   const [apiKey, setApiKey] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
@@ -71,9 +72,10 @@ export function ApiKeyForm({ type, currentKey }: ApiKeyFormProps) {
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
           placeholder={placeholder}
-          className="flex-1 h-9 font-mono placeholder:font-mono"
+          className="flex-1"
+          aria-label={t("apiKey")}
         />
-        <Button type="submit" size="sm" disabled={isLoading || !apiKey.trim()}>
+        <Button type="submit" size="icon" aria-label={tCommon("save")} disabled={isLoading || !apiKey.trim()}>
           {isLoading ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
@@ -84,11 +86,11 @@ export function ApiKeyForm({ type, currentKey }: ApiKeyFormProps) {
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={handleRemove}
             disabled={isRemoving}
-            className="h-9 w-9 p-0 text-destructive hover:text-destructive"
-            aria-label={t("apiKeyRemoved")}
+            className="text-destructive hover:text-destructive"
+            aria-label={tCommon("delete")}
           >
             {isRemoving ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -102,7 +104,7 @@ export function ApiKeyForm({ type, currentKey }: ApiKeyFormProps) {
       {message && (
         <p
           className={`text-xs ${
-            message.type === "success" ? "text-green-600" : "text-destructive"
+            message.type === "success" ? "text-gain" : "text-destructive"
           }`}
         >
           {message.text}

@@ -8,9 +8,9 @@ import {
   Home,
   ChevronRight,
   LayoutDashboard,
+  type LucideIcon,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { AllocationBreakdown, type AllocationItem } from "@/components/portfolio";
 import { NetWorthHero } from "@/components/dashboard/NetWorthHero";
 import { getDashboardData } from "@/services/dashboard.service";
 import { requireAuth } from "@/lib/auth";
@@ -19,14 +19,15 @@ import {
   parseNetWorthDomains,
 } from "@/lib/net-worth-filter";
 import { useFormatters } from "@/lib/use-formatters";
+import { gainTextClass } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { DashboardSkeleton } from "@/components/skeletons";
 
-// Domain accent colors for the breakdown bars.
+// Domain colors, resolved from the theme so the hero can use lighter steps.
 const DOMAIN_COLORS = {
-  wallet: "#f59e0b", // amber
-  investments: "#4648D4", // primary indigo
-  realEstate: "#14b8a6", // teal
+  wallet: "var(--series-wallet)",
+  investments: "var(--series-investments)",
+  realEstate: "var(--series-real-estate)",
 } as const;
 
 export default async function DashboardPage() {
@@ -57,26 +58,42 @@ async function DashboardContent({ userId }: { userId: string }) {
     return <DashboardEmptyState />;
   }
 
-  const allocationItems: AllocationItem[] = [
+  const domains: DomainRowProps[] = [
     {
-      id: "wallet",
-      name: t("wallet"),
-      value: data.wallet.balance,
+      href: "/wallet",
+      icon: Wallet,
       color: DOMAIN_COLORS.wallet,
+      title: t("wallet"),
+      value: data.wallet.balance,
+      description: t("walletDescription"),
     },
     {
-      id: "investments",
-      name: t("investments"),
-      value: data.investments.marketValue,
+      href: "/investments",
+      icon: TrendingUp,
       color: DOMAIN_COLORS.investments,
+      title: t("investments"),
+      value: data.investments.marketValue,
+      description: t("investmentsDescription", {
+        count: data.investments.holdingsCount,
+      }),
+      gainLoss: data.investments.gainLoss,
+      gainLossPercent: data.investments.gainLossPercent,
     },
     {
-      id: "real-estate",
-      name: t("realEstate"),
-      value: data.realEstate.userEquity,
+      href: "/real-estate",
+      icon: Home,
       color: DOMAIN_COLORS.realEstate,
+      title: t("realEstate"),
+      value: data.realEstate.userEquity,
+      description: t("realEstateDescription", {
+        count: data.realEstate.propertiesCount,
+      }),
+      gainLoss: data.realEstate.userGain,
+      gainLossPercent: data.realEstate.userGainPercent,
     },
-  ].filter((i) => i.value > 0);
+  ];
+  // A domain in debt has no share of the total, so it is left out of the bar.
+  const positiveTotal = domains.reduce((sum, d) => sum + Math.max(d.value, 0), 0);
 
   return (
     <>
@@ -112,116 +129,94 @@ async function DashboardContent({ userId }: { userId: string }) {
         />
       </div>
 
-      {/* One card per domain — the only cross-domain surface, read-only */}
-      <div className="px-4 md:px-8 mb-6 grid gap-3 sm:grid-cols-3">
-        <DomainCard
-          href="/wallet"
-          icon={<Wallet className="h-5 w-5" />}
-          color={DOMAIN_COLORS.wallet}
-          title={t("wallet")}
-          value={data.wallet.balance}
-          description={t("walletDescription")}
-        />
-        <DomainCard
-          href="/investments"
-          icon={<TrendingUp className="h-5 w-5" />}
-          color={DOMAIN_COLORS.investments}
-          title={t("investments")}
-          value={data.investments.marketValue}
-          description={t("investmentsDescription", {
-            count: data.investments.holdingsCount,
-          })}
-          gainLoss={data.investments.gainLoss}
-          gainLossPercent={data.investments.gainLossPercent}
-        />
-        <DomainCard
-          href="/real-estate"
-          icon={<Home className="h-5 w-5" />}
-          color={DOMAIN_COLORS.realEstate}
-          title={t("realEstate")}
-          value={data.realEstate.userEquity}
-          description={t("realEstateDescription", {
-            count: data.realEstate.propertiesCount,
-          })}
-          gainLoss={data.realEstate.userGain}
-          gainLossPercent={data.realEstate.userGainPercent}
-        />
-      </div>
-
-      {/* Relative weight of each domain */}
-      {allocationItems.length > 1 && (
-        <div className="px-4 md:px-8 mb-12">
-          <AllocationBreakdown items={allocationItems} />
+      {/* One row per domain with its weight — the only cross-domain surface, read-only */}
+      <section className="px-4 md:px-8" aria-label={t("allocation")}>
+        <div className="overflow-hidden rounded-xl bg-card shadow-ambient">
+          {positiveTotal > 0 && (
+            <div className="flex h-2 gap-0.5 mx-4 mt-5 mb-2 sm:mx-6" aria-hidden>
+              {domains
+                .filter((d) => d.value > 0)
+                .map((d) => (
+                  <span
+                    key={d.href}
+                    className="min-w-1 first:rounded-l-full last:rounded-r-full"
+                    style={{ flexGrow: d.value, flexBasis: 0, backgroundColor: d.color }}
+                  />
+                ))}
+            </div>
+          )}
+          <ul className="divide-y divide-border">
+            {domains.map((d) => (
+              <li key={d.href}>
+                <DomainRow
+                  {...d}
+                  weight={positiveTotal > 0 ? Math.max(d.value, 0) / positiveTotal : null}
+                />
+              </li>
+            ))}
+          </ul>
         </div>
-      )}
+      </section>
     </>
   );
 }
 
-function DomainCard({
-  href,
-  icon,
-  color,
-  title,
-  value,
-  description,
-  gainLoss,
-  gainLossPercent,
-}: {
+interface DomainRowProps {
   href: string;
-  icon: React.ReactNode;
+  icon: LucideIcon;
   color: string;
   title: string;
   value: number;
   description: string;
   gainLoss?: number;
   gainLossPercent?: number;
-}) {
-  const { formatCurrency, formatPercent } = useFormatters();
-  const hasGain = gainLoss !== undefined && gainLossPercent !== undefined;
-  const isPositive = (gainLoss ?? 0) >= 0;
+}
+
+function DomainRow({
+  href,
+  icon: Icon,
+  color,
+  title,
+  value,
+  description,
+  gainLoss,
+  gainLossPercent,
+  weight,
+}: DomainRowProps & { weight: number | null }) {
+  const { formatCurrency, formatPercent, formatWeight } = useFormatters();
 
   return (
-    <Link href={href} className="block group">
-      <article className="relative bg-card rounded-xl shadow-ambient p-5 overflow-hidden transition-transform duration-150 active:scale-[0.98] h-full">
-        <div
-          className="absolute left-0 top-0 bottom-0 w-[3px]"
-          style={{ backgroundColor: color }}
-        />
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div
-              className="flex shrink-0 items-center justify-center h-9 w-9 rounded-xl"
-              style={{
-                backgroundColor: `color-mix(in srgb, ${color} 12%, transparent)`,
-                color,
-              }}
-            >
-              {icon}
-            </div>
-            <h2 className="text-[15px] font-semibold text-foreground truncate group-hover:text-primary transition-colors">
-              {title}
-            </h2>
-          </div>
-          <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
-        </div>
-        <p className="text-2xl font-mono font-bold tracking-tight tabular-nums sensitive-amount">
+    <Link
+      href={href}
+      className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-muted sm:px-6"
+    >
+      <span
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md"
+        style={{
+          backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)`,
+          color,
+        }}
+      >
+        <Icon className="h-5 w-5" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] font-semibold">{title}</span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">
+          {weight !== null && `${formatWeight(weight)} · `}
+          {description}
+        </span>
+      </span>
+      <span className="shrink-0 text-right tabular-nums">
+        <span className="block text-[15px] font-semibold sensitive-amount">
           {formatCurrency(value)}
-        </p>
-        <div className="mt-1 flex items-center justify-between gap-2 text-[12px]">
-          <span className="text-muted-foreground truncate">{description}</span>
-          {hasGain && gainLoss !== 0 && (
-            <span
-              className={cn(
-                "font-mono font-semibold tabular-nums shrink-0",
-                isPositive ? "text-gain" : "text-loss"
-              )}
-            >
-              {formatPercent(gainLossPercent!)}
-            </span>
-          )}
-        </div>
-      </article>
+        </span>
+        {gainLoss !== undefined && gainLossPercent !== undefined && gainLoss !== 0 && (
+          <span className={cn("block text-xs font-medium", gainTextClass(gainLoss))}>
+            {formatPercent(gainLossPercent)}
+          </span>
+        )}
+      </span>
+      <ChevronRight className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" aria-hidden />
     </Link>
   );
 }

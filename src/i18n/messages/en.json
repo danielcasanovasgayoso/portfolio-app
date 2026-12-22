@@ -32,15 +32,11 @@
   },
   "nav": {
     "dashboard": "Summary",
-    "dashboardShort": "SUMMARY",
     "wallet": "Wallet",
-    "walletShort": "WALLET",
     "investments": "Investments",
-    "investmentsShort": "INVEST",
     "realEstate": "Real Estate",
-    "realEstateShort": "PROPERTY",
     "settings": "Settings",
-    "settingsShort": "SETTINGS"
+    "label": "Main navigation"
   },
   "dashboard": {
     "title": "Net Worth",
@@ -59,7 +55,8 @@
     "emptyDescription": "Record cash in Wallet, transactions in Investments or a property to see your aggregated net worth here.",
     "goToWallet": "Go to Wallet",
     "goToInvestments": "Go to Investments",
-    "goToRealEstate": "Go to Real Estate"
+    "goToRealEstate": "Go to Real Estate",
+    "allocation": "Allocation"
   },
   "wallet": {
     "title": "Wallet",
@@ -94,7 +91,8 @@
     "emptyTitle": "No movements yet",
     "emptyDescription": "Record your first deposit to start tracking your cash.",
     "amountRequired": "Amount is required",
-    "invalidAmount": "Enter a valid positive amount"
+    "invalidAmount": "Enter a valid positive amount",
+    "actions": "Actions"
   },
   "realEstate": {
     "title": "Real Estate",
@@ -187,10 +185,8 @@
     "invested": "Invested",
     "hideAmounts": "Hide amounts",
     "showAmounts": "Show amounts",
-    "weight": "Weight",
     "allocationByWeight": "Allocation by weight",
     "gainLoss": "Gain/Loss",
-    "return": "Return",
     "shares": "shares",
     "priceAsOf": "Price as of {date}",
     "avgPrice": "Avg. Price",
@@ -210,7 +206,10 @@
     "marketValueFull": "Market value",
     "profitLoss": "Gain/Loss",
     "updatingCount": "{updated}/{total}",
-    "taxes": "Taxes"
+    "taxes": "Taxes",
+    "investedAmount": "Invested {amount}",
+    "noPrice": "No price",
+    "pricesAsOf": "Prices as of {date}"
   },
   "assetDetail": {
     "backToInvestments": "Back to investments",
@@ -224,14 +223,9 @@
     "priceDate": "Price Date",
     "ticker": "Ticker",
     "performance": "Performance",
-    "unrealizedGainLoss": "Unrealized Gain/Loss",
-    "totalReturn": "Unrealized Return",
     "transactionHistory": "Transaction History",
     "noTransactions": "No transactions yet",
     "fees": "Fees: <val>{amount}</val>",
-    "sharesAt": "{shares} shares @ {price}",
-    "transferIn": "Transfer In",
-    "transferOut": "Transfer Out",
     "unrealized": "Unrealized",
     "refresh": "Refresh",
     "synced": "Synced",
@@ -240,10 +234,12 @@
     "totalProfit": "Total Profit",
     "totalProfitHint": "Includes sales, dividends and fees",
     "annualReturn": "Return (XIRR)",
-    "perYear": "/yr"
+    "perYear": "/yr",
+    "copyTicker": "Copy ticker",
+    "unrealizedGain": "unrealized gain"
   },
   "portfolioChart": {
-    "title": "Investments evolution",
+    "title": "Evolution",
     "backToInvestments": "Back to investments",
     "noData": "Not enough data to display the chart",
     "monthlyChanges": "Monthly Changes",
@@ -320,7 +316,7 @@
     "date": "Date",
     "pickDate": "Pick a date",
     "shares": "Shares",
-    "pricePerShare": "Price per Share",
+    "pricePerShare": "Price per share",
     "totalAmount": "Total Amount",
     "walletSyncBuy": "Deduct the amount from Wallet",
     "walletSyncSell": "Add the amount to Wallet",
@@ -335,8 +331,8 @@
     "typeFee": "Fee",
     "createNewAsset": "Create new asset",
     "allAssets": "All assets",
-    "fromDate": "From date",
-    "toDate": "To date",
+    "fromDate": "From",
+    "toDate": "To",
     "clearFilters": "Clear filters",
     "edit": "Edit",
     "delete": "Delete",
@@ -347,7 +343,14 @@
     "backToInvestments": "Back to investments",
     "newTransaction": "New Transaction",
     "typeTransferIn": "Transfer In",
-    "typeTransferOut": "Transfer Out"
+    "typeTransferOut": "Transfer Out",
+    "price": "Price",
+    "sharesShort": "shares",
+    "emptyTitle": "No transactions",
+    "emptyFiltered": "No transaction matches these filters.",
+    "emptyDescription": "Transactions you add will be listed here.",
+    "previousPage": "Previous page",
+    "nextPage": "Next page"
   },
   "assets": {
     "name": "Name",
@@ -391,12 +394,12 @@
     "privacyDesc": "Blur all monetary values on this device",
     "exportData": "Export Data",
     "exportDataDesc": "Download a full backup of your data",
-    "exportButton": "Export Data",
+    "exportButton": "Export",
     "exportSuccess": "Export downloaded successfully",
     "exportHelp": "Download a JSON file with your wallet movements, assets, transactions, holdings and real estate (properties, valuations and mortgages).",
     "importData": "Import Data",
     "importDataDesc": "Restore your data from a backup",
-    "importButton": "Import Data",
+    "importButton": "Import",
     "importHelp": "Import a previously exported JSON file to restore your data, including wallet and real estate. Duplicate records will be skipped.",
     "importSuccess": "Imported {assets} assets, {transactions} transactions, {cash} wallet movements and {properties} properties. Skipped: {assetsSkipped} assets, {transactionsSkipped} transactions, {cashSkipped} movements, {propertiesSkipped} properties.",
     "selectJsonFile": "Please select a JSON file",
@@ -438,7 +441,8 @@
     "mcpRevoke": "Revoke",
     "mcpRevokeConfirm": "Revoke access for \"{name}\"? Clients using it stop working.",
     "mcpCopy": "Copy",
-    "mcpCopied": "Copied"
+    "mcpCopied": "Copied",
+    "resetButton": "Reset"
   },
   "import": {
     "title": "Import from Gmail",
@@ -493,7 +497,12 @@
     "transactionsSkipped": "Transactions skipped",
     "someErrors": "Some errors occurred:",
     "importMore": "Import More",
-    "viewTransactions": "View Transactions"
+    "viewTransactions": "View Transactions",
+    "stepFetch": "Fetch",
+    "stepPreview": "Review",
+    "stepImport": "Import",
+    "selectAll": "Select all",
+    "selectItem": "Select {name}"
   },
   "common": {
     "cancel": "Cancel",
@@ -501,7 +510,9 @@
     "delete": "Delete",
     "back": "Back",
     "loading": "Loading...",
-    "error": "Error"
+    "error": "Error",
+    "pickDate": "Pick a date",
+    "clearDate": "Clear date"
   },
   "meta": {
     "title": "Net Worth",
@@ -531,5 +542,38 @@
     "IMPORT_ERROR": "Import error",
     "UNKNOWN_ERROR": "An unexpected error occurred",
     "RATE_LIMITED": "Too many requests. Please wait a few minutes and try again."
+  },
+  "chart": {
+    "value": "Value",
+    "averagePrice": "Average price {price}",
+    "noData": "No price data available",
+    "noDataInRange": "No data in this period",
+    "timeframe": "Timeframe",
+    "short": {
+      "1W": "1W",
+      "1M": "1M",
+      "3M": "3M",
+      "6M": "6M",
+      "YTD": "YTD",
+      "1Y": "1Y",
+      "2Y": "2Y",
+      "ALL": "All"
+    },
+    "long": {
+      "1W": "1 week",
+      "1M": "1 month",
+      "3M": "3 months",
+      "6M": "6 months",
+      "YTD": "Year to date",
+      "1Y": "1 year",
+      "2Y": "2 years",
+      "ALL": "All time"
+    }
+  },
+  "validation": {
+    "invalidNumber": "Enter a valid number",
+    "assetRequired": "Select an asset",
+    "assetNameRequired": "Enter the name of the new asset",
+    "amountPositive": "Enter an amount greater than zero"
   }
 }

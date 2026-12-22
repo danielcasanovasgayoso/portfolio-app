@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Slot } from "@radix-ui/react-slot"
+import { useTranslations } from "next-intl"
 import {
   Controller,
   ControllerProps,
@@ -11,6 +12,7 @@ import {
   useFormContext,
 } from "react-hook-form"
 
+import { FIELD_ERRORS } from "@/lib/validators"
 import { cn } from "@/lib/utils"
 import { Label } from "@/components/ui/label"
 
@@ -146,7 +148,12 @@ const FormMessage = React.forwardRef<
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className, children, ...props }, ref) => {
   const { error, formMessageId } = useFormField()
-  const body = error ? String(error?.message) : children
+  const t = useTranslations("validation")
+  // The schemas are shared with the server, so their messages are in English.
+  const known = (Object.keys(FIELD_ERRORS) as (keyof typeof FIELD_ERRORS)[]).find(
+    (key) => FIELD_ERRORS[key] === error?.message
+  )
+  const body = known ? t(known) : error ? String(error?.message) : children
 
   if (!body) {
     return null

@@ -10,17 +10,25 @@ export const TransactionTypeEnum = z.enum([
   "FEE",
 ]);
 
+/** Messages of the schemas below, by the key that translates them in the forms. */
+export const FIELD_ERRORS = {
+  invalidNumber: "Must be a valid number",
+  assetRequired: "Asset is required",
+  assetNameRequired: "Asset name is required when creating a new asset",
+  amountPositive: "Amount must be greater than zero",
+} as const;
+
 // Decimal string validator (accepts numbers or numeric strings, allows comma as decimal separator)
 const decimalString = z
   .string()
   .transform((val) => val.replace(",", "."))
-  .pipe(z.string().regex(/^-?\d*\.?\d+$/, "Must be a valid number"));
+  .pipe(z.string().regex(/^-?\d*\.?\d+$/, FIELD_ERRORS.invalidNumber));
 
 export const AssetClassEnum = z.enum(["FUND", "ETF", "STOCK", "PENSION"]);
 
 // Base transaction schema (without refinements)
 const TransactionBaseSchema = z.object({
-  assetId: z.string().min(1, "Asset is required"),
+  assetId: z.string().min(1, FIELD_ERRORS.assetRequired),
   type: TransactionTypeEnum,
   date: z.date(),
   shares: decimalString,
@@ -47,7 +55,7 @@ const newAssetRefinement = (data: { assetId?: string; newAssetName?: string }) =
 export const TransactionCreateSchema = TransactionBaseSchema.refine(
   newAssetRefinement,
   {
-    message: "Asset name is required when creating a new asset",
+    message: FIELD_ERRORS.assetNameRequired,
     path: ["newAssetName"],
   }
 );
@@ -69,7 +77,7 @@ export const CashMovementInputSchema = z.object({
   type: CashMovementTypeEnum,
   date: z.date(),
   amount: decimalString.refine((v) => parseFloat(v) > 0, {
-    message: "Amount must be greater than zero",
+    message: FIELD_ERRORS.amountPositive,
   }),
   note: z.string().max(200).optional().or(z.literal("")),
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   Pagination,
@@ -15,6 +15,7 @@ import {
   TransactionTable,
   TransactionFilters,
   TransactionForm,
+  hasTransactionFilters,
 } from "@/components/transactions";
 import type { SerializedTransaction, PaginatedResult } from "@/types/transaction";
 import type { Asset } from "@prisma/client";
@@ -30,6 +31,7 @@ export function TransactionsContent({
 }: TransactionsContentProps) {
   const t = useTranslations("transactions");
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const shouldOpenForm = searchParams.get("openForm") === "true";
   const [isFormOpen, setIsFormOpen] = useState(shouldOpenForm);
@@ -39,12 +41,10 @@ export function TransactionsContent({
     if (shouldOpenForm) {
       const params = new URLSearchParams(searchParams.toString());
       params.delete("openForm");
-      const newUrl = params.toString()
-        ? `/transactions?${params.toString()}`
-        : "/investments/transactions";
-      router.replace(newUrl);
+      const query = params.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname);
     }
-  }, [shouldOpenForm, searchParams, router]);
+  }, [shouldOpenForm, searchParams, pathname, router]);
 
   const handleTransactionChange = () => {
     router.refresh();
@@ -53,25 +53,17 @@ export function TransactionsContent({
   const handlePageChange = (page: number) => {
     const params = new URLSearchParams(window.location.search);
     params.set("page", String(page));
-    router.push(`/transactions?${params.toString()}`);
+    router.push(`${pathname}?${params.toString()}`);
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <p className="text-sm text-muted-foreground">
-          {t("count", { count: transactions.total })}
-        </p>
-      </div>
+    <div className="space-y-4">
+      <TransactionFilters assets={assets} total={transactions.total} />
 
-      {/* Filters */}
-      <TransactionFilters assets={assets} />
-
-      {/* Table */}
       <TransactionTable
         transactions={transactions.data}
         assets={assets}
+        filtered={hasTransactionFilters(searchParams)}
         onTransactionChange={handleTransactionChange}
       />
 
@@ -82,6 +74,8 @@ export function TransactionsContent({
             <PaginationContent>
               <PaginationItem>
                 <PaginationPrevious
+                  text={t("previousPage")}
+                  aria-disabled={transactions.page <= 1}
                   onClick={() =>
                     transactions.page > 1 &&
                     handlePageChange(transactions.page - 1)
@@ -110,7 +104,7 @@ export function TransactionsContent({
                     <span key={page} className="flex items-center">
                       {showEllipsis && (
                         <PaginationItem>
-                          <span className="px-2 text-muted-foreground">...</span>
+                          <span className="px-1 text-muted-foreground" aria-hidden>…</span>
                         </PaginationItem>
                       )}
                       <PaginationItem>
@@ -128,6 +122,8 @@ export function TransactionsContent({
 
               <PaginationItem>
                 <PaginationNext
+                  text={t("nextPage")}
+                  aria-disabled={transactions.page >= transactions.totalPages}
                   onClick={() =>
                     transactions.page < transactions.totalPages &&
                     handlePageChange(transactions.page + 1)

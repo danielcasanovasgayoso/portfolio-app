@@ -22,15 +22,10 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
       <LoginForm next={nextPath} />
 
-      <div className="relative">
-        <div className="absolute inset-0 flex items-center">
-          <span className="w-full border-t border-border" />
-        </div>
-        <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-card px-2 text-muted-foreground">
-            {t("orContinueWith")}
-          </span>
-        </div>
+      <div className="flex items-center gap-3 text-xs text-muted-foreground uppercase">
+        <span className="h-px flex-1 bg-border" />
+        {t("orContinueWith")}
+        <span className="h-px flex-1 bg-border" />
       </div>
 
       <GoogleButton next={nextPath} />

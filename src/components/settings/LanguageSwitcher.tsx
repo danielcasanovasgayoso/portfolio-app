@@ -1,11 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useLocale } from "next-intl";
-import { Button } from "@/components/ui/button";
+import { useLocale, useTranslations } from "next-intl";
+import { Segmented } from "@/components/ui/segmented";
 import { updateLocale } from "@/actions/settings";
-import { Loader2 } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { locales, type Locale } from "@/i18n/config";
 
 const languageLabels: Record<Locale, string> = {
@@ -14,6 +12,7 @@ const languageLabels: Record<Locale, string> = {
 };
 
 export function LanguageSwitcher() {
+  const t = useTranslations("settings");
   const currentLocale = useLocale() as Locale;
   const [locale, setLocale] = useState<Locale>(currentLocale);
   const [isLoading, setIsLoading] = useState(false);
@@ -30,25 +29,12 @@ export function LanguageSwitcher() {
   };
 
   return (
-    <div className="flex gap-2">
-      {locales.map((loc) => (
-        <Button
-          key={loc}
-          variant={locale === loc ? "default" : "outline"}
-          size="sm"
-          onClick={() => handleLocaleChange(loc)}
-          disabled={isLoading}
-          className={cn(
-            "flex-1 gap-2",
-            locale === loc && "pointer-events-none"
-          )}
-        >
-          {isLoading && locale === loc ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : null}
-          {languageLabels[loc]}
-        </Button>
-      ))}
-    </div>
+    <Segmented
+      label={t("language")}
+      value={locale}
+      onChange={handleLocaleChange}
+      disabled={isLoading}
+      options={locales.map((loc) => ({ value: loc, label: languageLabels[loc] }))}
+    />
   );
 }

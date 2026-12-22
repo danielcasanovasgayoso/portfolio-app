@@ -1,8 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { format } from "date-fns";
-import { CalendarIcon, ArrowDownCircle, ArrowUpCircle } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   FormControl,
@@ -12,12 +11,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { DatePicker } from "@/components/ui/date-picker";
 import type { UseFormReturn } from "react-hook-form";
 import type { CashMovementInput } from "@/lib/validators";
 
@@ -78,34 +72,11 @@ export function MovementFormFields({ form }: MovementFormFieldsProps) {
           control={form.control}
           name="date"
           render={({ field }) => (
-            <FormItem className="flex flex-col">
+            <FormItem>
               <FormLabel>{t("date")}</FormLabel>
-              <Popover>
-                <FormControl>
-                  <PopoverTrigger
-                    className={cn(
-                      "inline-flex items-center justify-between w-full h-8 px-2.5 rounded-lg border border-input bg-transparent text-sm font-normal hover:bg-muted transition-colors",
-                      !field.value && "text-muted-foreground"
-                    )}
-                  >
-                    {field.value ? (
-                      format(field.value, "dd/MM/yyyy")
-                    ) : (
-                      <span>{t("pickDate")}</span>
-                    )}
-                    <CalendarIcon className="h-4 w-4 opacity-50" />
-                  </PopoverTrigger>
-                </FormControl>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={field.value}
-                    defaultMonth={field.value}
-                    onSelect={field.onChange}
-                    disabled={false}
-                  />
-                </PopoverContent>
-              </Popover>
+              <FormControl>
+                <DatePicker value={field.value} onChange={field.onChange} placeholder={t("pickDate")} />
+              </FormControl>
               <FormMessage />
             </FormItem>
           )}

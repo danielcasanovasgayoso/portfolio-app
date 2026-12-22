@@ -77,16 +77,16 @@ export function NetWorthHero({ domains, initialEnabled }: NetWorthHeroProps) {
   };
 
   return (
-    <article className="dark bg-hero-gradient rounded-xl border-0 shadow-ambient p-6 sm:p-8">
-      <span className="label-sm block mb-3 sm:mb-6">{t("netWorth")}</span>
-      <p className="text-4xl sm:text-5xl md:text-6xl font-mono font-bold tracking-tighter text-foreground sensitive-amount mb-2">
+    <article className="dark bg-hero-gradient rounded-xl shadow-ambient p-5 sm:p-8">
+      <span className="label-sm block mb-3">{t("netWorth")}</span>
+      <p className="text-3xl min-[360px]:text-4xl sm:text-5xl md:text-6xl whitespace-nowrap font-bold tracking-tight text-foreground sensitive-amount mb-4">
         {formatCurrency(total)}
       </p>
       {available.length > 1 && (
         <div
           role="group"
           aria-label={t("includeInTotal")}
-          className="flex flex-wrap gap-2 mb-4"
+          className="flex flex-wrap gap-1.5 mb-5"
         >
           {available.map((d) => {
             const isOn = enabled.includes(d.id);
@@ -97,10 +97,10 @@ export function NetWorthHero({ domains, initialEnabled }: NetWorthHeroProps) {
                 aria-pressed={isOn}
                 onClick={() => toggle(d.id)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 h-7 rounded-full border px-3 text-xs font-medium transition-colors",
+                  "inline-flex items-center gap-1.5 h-8 rounded-full border px-2 sm:px-2.5 text-xs font-medium transition-colors",
                   isOn
                     ? "border-white/25 bg-white/15 text-foreground"
-                    : "border-white/15 bg-transparent text-foreground/55"
+                    : "border-white/15 bg-transparent text-muted-foreground"
                 )}
               >
                 <span
@@ -118,7 +118,12 @@ export function NetWorthHero({ domains, initialEnabled }: NetWorthHeroProps) {
         </div>
       )}
       {history.length > 1 && (
-        <PriceChart data={history} showTimeframes variant="onDark" />
+        <PriceChart
+          data={history}
+          showTimeframes
+          // Cash alone only has points on movement days.
+          step={enabled.length === 1 && enabled[0] === "wallet"}
+        />
       )}
     </article>
   );

@@ -1,3 +1,4 @@
+import { SubPageMain } from "@/components/layout/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { SubPageHeaderSkeleton } from "@/components/skeletons";
@@ -8,7 +9,7 @@ export default function PropertyDetailLoading() {
       {/* Header actions: edit + delete buttons */}
       <SubPageHeaderSkeleton actions={2} />
 
-      <main className="p-4 space-y-4 max-w-5xl mx-auto">
+      <SubPageMain>
         {/* Summary stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {Array.from({ length: 4 }).map((_, i) => (
@@ -42,7 +43,7 @@ export default function PropertyDetailLoading() {
             </CardContent>
           </Card>
         ))}
-      </main>
+      </SubPageMain>
     </div>
   );
 }

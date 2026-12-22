@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import {
   ArrowDownCircle,
   ArrowUpCircle,
+  Clock,
   Loader2,
   MoreVertical,
   Pencil,
@@ -57,31 +58,25 @@ export function MovementsList({ movements }: MovementsListProps) {
 
   return (
     <>
-      <ul className="flex flex-col gap-3">
+      <ul className="divide-y divide-border overflow-hidden rounded-xl bg-card shadow-ambient">
         {movements.map((m) => {
           const isDeposit = m.type === "DEPOSIT";
           return (
             <li
               key={m.id}
-              className={cn(
-                "relative bg-card rounded-xl shadow-sm px-4 py-3 overflow-hidden",
-                m.isScheduled && "opacity-60"
-              )}
+              className="py-3 pr-2 pl-4 sm:pl-5"
             >
-              <div
-                className={cn(
-                  "absolute left-0 top-0 bottom-0 w-[3px]",
-                  isDeposit ? "bg-gain" : "bg-loss"
-                )}
-              />
-              <div className="flex items-center gap-3 pl-1.5">
-                {isDeposit ? (
-                  <ArrowDownCircle className="h-5 w-5 shrink-0 text-gain" />
+              <div className="flex items-center gap-2 min-[360px]:gap-3">
+                {/* Not in the balance yet: a clock instead of an arrow. */}
+                {m.isScheduled ? (
+                  <Clock className="hidden h-5 w-5 shrink-0 min-[360px]:block text-muted-foreground" aria-hidden />
+                ) : isDeposit ? (
+                  <ArrowDownCircle className="hidden h-5 w-5 shrink-0 min-[360px]:block text-gain" aria-hidden />
                 ) : (
-                  <ArrowUpCircle className="h-5 w-5 shrink-0 text-loss" />
+                  <ArrowUpCircle className="hidden h-5 w-5 shrink-0 min-[360px]:block text-loss" aria-hidden />
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-foreground truncate">
+                  <p className="text-sm font-medium break-words text-foreground line-clamp-2">
                     {m.note || (isDeposit ? t("deposit") : t("withdrawal"))}
                   </p>
                   <p className="text-[12px] text-muted-foreground">
@@ -91,8 +86,8 @@ export function MovementsList({ movements }: MovementsListProps) {
                 </div>
                 <p
                   className={cn(
-                    "font-mono font-bold tabular-nums text-sm sensitive-amount shrink-0",
-                    isDeposit ? "text-gain" : "text-loss"
+                    "font-semibold tabular-nums text-sm sensitive-amount shrink-0",
+                    m.isScheduled ? "text-muted-foreground" : isDeposit ? "text-gain" : "text-loss"
                   )}
                 >
                   {isDeposit ? "+" : "−"}
@@ -100,8 +95,8 @@ export function MovementsList({ movements }: MovementsListProps) {
                 </p>
                 <DropdownMenu>
                   <DropdownMenuTrigger
-                    aria-label={t("edit")}
-                    className="inline-flex shrink-0 items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:bg-muted transition-colors"
+                    aria-label={t("actions")}
+                    className="inline-flex shrink-0 items-center justify-center h-10 w-10 rounded-md text-muted-foreground hover:bg-muted transition-colors"
                   >
                     <MoreVertical className="h-4 w-4" />
                   </DropdownMenuTrigger>
@@ -143,7 +138,7 @@ export function MovementsList({ movements }: MovementsListProps) {
               <span>{formatDate(deleting.date)}</span>
               <span
                 className={cn(
-                  "font-mono font-semibold",
+                  "font-semibold tabular-nums sensitive-amount",
                   deleting.type === "DEPOSIT" ? "text-gain" : "text-loss"
                 )}
               >

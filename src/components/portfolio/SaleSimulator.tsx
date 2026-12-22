@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataRow } from "@/components/ui/data-row";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -14,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { gainTextClass } from "@/lib/formatters";
 import { useFormatters } from "@/lib/use-formatters";
 import { simulateSale, type SavingsBase } from "@/services/tax.calc";
 import type { TaxPosition } from "@/services/tax-report.service";
@@ -56,15 +58,13 @@ export function SaleSimulator({ positions, base }: SaleSimulatorProps) {
         <div className="space-y-2">
           <Label>{t("asset")}</Label>
           <Select value={assetId} onValueChange={(v) => setAssetId(String(v))}>
-            <SelectTrigger aria-label={t("asset")} className="w-full min-w-0 data-[size=default]:h-11">
-              <SelectValue className="min-w-0">
-                <span className="truncate">{position.name}</span>
-              </SelectValue>
+            <SelectTrigger aria-label={t("asset")} className="w-full">
+              <SelectValue>{position.name}</SelectValue>
             </SelectTrigger>
             <SelectContent align="start" alignItemWithTrigger={false}>
               {positions.map((p) => (
-                <SelectItem key={p.assetId} value={p.assetId} className="py-1.5">
-                  <span className="whitespace-normal">{p.name}</span>
+                <SelectItem key={p.assetId} value={p.assetId}>
+                  {p.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -107,22 +107,15 @@ export function SaleSimulator({ positions, base }: SaleSimulatorProps) {
 
         <dl aria-live="polite">
           {rows.map((row) => (
-            <div
+            <DataRow
               key={row.label}
-              className="flex items-center justify-between gap-4 py-2.5 border-b border-border last:border-0"
+              label={row.label}
+              strong={row.strong}
+              valueClassName={row.tone === undefined ? undefined : gainTextClass(row.tone)}
+              sensitive
             >
-              <dt className="text-sm text-muted-foreground">{row.label}</dt>
-              <dd
-                className={cn(
-                  "text-sm font-mono tabular-nums sensitive-amount",
-                  row.strong ? "font-bold" : "font-semibold",
-                  row.tone !== undefined && row.tone > 0 && "text-gain",
-                  row.tone !== undefined && row.tone < 0 && "text-loss"
-                )}
-              >
-                {row.value}
-              </dd>
-            </div>
+              {row.value}
+            </DataRow>
           ))}
         </dl>
         {sale.gain < 0 && (

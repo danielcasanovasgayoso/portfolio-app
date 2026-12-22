@@ -45,15 +45,16 @@ export default async function SettingsPage() {
     <div className="min-h-screen pb-nav">
       <PageHeader title={t("title")} />
 
-      <main className="p-4 space-y-5 max-w-5xl mx-auto md:px-8">
+      <main className="mx-auto max-w-5xl space-y-6 px-4 md:px-8">
         {/* Account section — renders instantly */}
         <SettingSection title={t("account")}>
           <SettingRow
             icon={User}
             label={user.email}
             description={tAuth("signedIn")}
-            right={<LogoutButton />}
-          />
+          >
+            <LogoutButton variant="outline" />
+          </SettingRow>
         </SettingSection>
 
         <Suspense fallback={<SettingsContentSkeleton />}>
@@ -168,7 +169,7 @@ async function requestOrigin(): Promise<string> {
 
 function SettingsContentSkeleton() {
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {[1, 2, 3, 4].map((i) => (
         <div key={i} className="space-y-2">
           <Skeleton className="h-3 w-24 ml-2" />

@@ -95,11 +95,11 @@ export function AmortizationsManager({
               <DialogTitle>{t("addAmortization")}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
-              <div>
+              <div className="space-y-2">
                 <Label>{t("date")}</Label>
                 <DatePicker value={date} onChange={setDate} />
               </div>
-              <div>
+              <div className="space-y-2">
                 <Label>{t("amount")} (€)</Label>
                 <Input
                   type="text"
@@ -109,7 +109,7 @@ export function AmortizationsManager({
                   onChange={(e) => setAmount(e.target.value)}
                 />
               </div>
-              <div>
+              <div className="space-y-2">
                 <Label>{t("amortizationMode")}</Label>
                 <Select value={mode} onValueChange={(v) => setMode(v as AmortizationMode)}>
                   <SelectTrigger className="w-full">
@@ -147,7 +147,9 @@ export function AmortizationsManager({
                 <span className="text-xs text-muted-foreground">{modeLabel(a.mode)}</span>
               </div>
               <div className="flex items-center gap-3">
-                <span className="font-medium">{formatCurrency(a.amount)}</span>
+                <span className="text-sm font-semibold tabular-nums sensitive-amount">
+                  {formatCurrency(a.amount)}
+                </span>
                 <Button
                   variant="ghost"
                   size="icon"

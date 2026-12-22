@@ -4,7 +4,8 @@ import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { RefreshCw, Check, AlertCircle } from "lucide-react";
+import { SyncStatus } from "@/components/ui/sync-status";
+import { RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { refreshSingleAssetPrice } from "@/actions/assets";
 
@@ -42,41 +43,17 @@ export function RefreshAssetButton({ assetId }: RefreshAssetButtonProps) {
 
   return (
     <div className="flex items-center gap-2">
+      {status === "success" && <SyncStatus tone="success">{t("synced")}</SyncStatus>}
+      {status === "error" && <SyncStatus tone="error">{t("error")}</SyncStatus>}
       <Button
         variant="outline"
-        size="sm"
+        size="icon-sm"
         onClick={handleRefresh}
         disabled={status === "syncing"}
-        className={cn(
-          "gap-2 h-8 px-3 rounded-lg border-border font-mono text-xs uppercase tracking-wider",
-          "transition-all duration-300",
-          "hover:border-primary/50 hover:bg-primary/5 hover:text-primary",
-          status === "syncing" && "border-primary bg-primary/10 text-primary"
-        )}
+        aria-label={t("refresh")}
       >
-        <RefreshCw
-          className={cn("h-3.5 w-3.5", status === "syncing" && "animate-spin")}
-        />
-        {t("refresh")}
+        <RefreshCw aria-hidden className={cn(status === "syncing" && "animate-spin")} />
       </Button>
-
-      {status === "success" && (
-        <div className="flex items-center gap-1 px-2 py-1 rounded-md bg-gain-muted">
-          <Check className="h-3 w-3 text-gain" />
-          <span className="text-[10px] font-mono text-gain uppercase tracking-wider">
-            {t("synced")}
-          </span>
-        </div>
-      )}
-
-      {status === "error" && (
-        <div className="flex items-center gap-1 px-2 py-1 rounded-md bg-loss-muted">
-          <AlertCircle className="h-3 w-3 text-loss" />
-          <span className="text-[10px] font-mono text-loss uppercase tracking-wider">
-            {t("error")}
-          </span>
-        </div>
-      )}
     </div>
   );
 }

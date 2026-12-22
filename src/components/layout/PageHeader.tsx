@@ -17,7 +17,7 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, actions }: PageHeaderProps) {
   return (
-    <div className="flex justify-between items-center px-4 md:px-8 pt-[max(1.5rem,env(safe-area-inset-top))] mb-8 max-w-5xl mx-auto">
+    <div className="flex justify-between items-center px-4 md:px-8 pt-[max(1.5rem,env(safe-area-inset-top))] mb-5 max-w-5xl mx-auto">
       <h1 className="text-[1.75rem] font-bold tracking-tight">{title}</h1>
       {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>
@@ -40,22 +40,29 @@ export function SubPageHeader({
   actions,
 }: SubPageHeaderProps) {
   return (
-    <header className="sticky top-0 z-50 bg-background border-b border-border px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-      <div className="flex items-center justify-between max-w-5xl mx-auto">
-        <div className="flex items-center gap-3 min-w-0">
+    <header className="sticky top-0 z-50 bg-background border-b border-border py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <div className="flex items-center justify-between gap-3 max-w-5xl mx-auto px-4 md:px-8">
+        <div className="flex items-center gap-2 min-w-0">
           <Link
             href={backHref}
             aria-label={backLabel}
-            className="inline-flex shrink-0 items-center justify-center h-9 w-9 rounded-lg hover:bg-muted transition-colors"
+            className="-ml-2 inline-flex shrink-0 items-center justify-center h-10 w-10 rounded-md hover:bg-muted transition-colors"
           >
             <ArrowLeft className="h-5 w-5" />
           </Link>
-          <h1 className="text-lg font-bold tracking-tight text-foreground truncate">
+          <h1 className="min-w-0 text-lg leading-tight font-bold tracking-tight text-foreground line-clamp-2">
             {title}
           </h1>
         </div>
         {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
       </div>
     </header>
+  );
+}
+
+/** Content column of the sub pages, aligned with <SubPageHeader>. */
+export function SubPageMain({ children }: { children: React.ReactNode }) {
+  return (
+    <main className="mx-auto max-w-5xl space-y-4 px-4 py-4 md:px-8">{children}</main>
   );
 }

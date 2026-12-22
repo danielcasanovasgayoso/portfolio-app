@@ -12,25 +12,25 @@ export default function NewMovementLoading() {
           <div className="space-y-2">
             <Skeleton className="h-4 w-16" />
             <div className="grid grid-cols-2 gap-2">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-11 w-full" />
+              <Skeleton className="h-11 w-full" />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Skeleton className="h-4 w-16" />
-              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-11 w-full" />
             </div>
             <div className="space-y-2">
               <Skeleton className="h-4 w-20" />
-              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-11 w-full" />
             </div>
           </div>
           <div className="space-y-2">
             <Skeleton className="h-4 w-16" />
-            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-11 w-full" />
           </div>
-          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-11 w-full" />
         </div>
       </main>
     </div>

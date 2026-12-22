@@ -5,7 +5,7 @@ function FieldSkeleton() {
   return (
     <div className="space-y-2">
       <Skeleton className="h-4 w-28" />
-      <Skeleton className="h-10 w-full" />
+      <Skeleton className="h-11 w-full" />
     </div>
   );
 }
@@ -52,8 +52,8 @@ export function PropertyFormSkeleton() {
       </Card>
 
       <div className="flex justify-end gap-2">
-        <Skeleton className="h-10 w-24 rounded-full" />
-        <Skeleton className="h-10 w-36 rounded-full" />
+        <Skeleton className="h-11 w-24 rounded-full" />
+        <Skeleton className="h-11 w-36 rounded-full" />
       </div>
     </div>
   );

@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { SubPageHeader } from "@/components/layout/PageHeader";
+import { SubPageHeader, SubPageMain } from "@/components/layout/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataRow } from "@/components/ui/data-row";
 import { requireAuth } from "@/lib/auth";
 import { getPropertyDetail } from "@/services/real-estate.service";
 import { getFormatters } from "@/lib/formatters.server";
@@ -92,18 +93,14 @@ function buildChartData(property: PropertyDetail): RealEstateChartPoint[] {
   }));
 }
 
-function SummaryStat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+function SummaryStat({ label, value }: { label: string; value: string }) {
   return (
     <Card>
-      <CardContent className="p-4">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p
-          className={`text-lg font-bold ${
-            accent ? "text-emerald-600 dark:text-emerald-400" : ""
-          }`}
-        >
+      <CardContent className="px-4 sm:px-5">
+        <dt className="text-xs text-muted-foreground">{label}</dt>
+        <dd className="mt-1 text-base font-bold tabular-nums whitespace-nowrap sm:text-lg sensitive-amount">
           {value}
-        </p>
+        </dd>
       </CardContent>
     </Card>
   );
@@ -111,15 +108,14 @@ function SummaryStat({ label, value, accent }: { label: string; value: string; a
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className="flex justify-between items-center py-2 border-b border-border last:border-0">
-      <span className={strong ? "font-medium" : "text-muted-foreground"}>{label}</span>
-      <span className={strong ? "font-bold" : "font-semibold"}>{value}</span>
-    </div>
+    <DataRow label={label} strong={strong} sensitive>
+      {value}
+    </DataRow>
   );
 }
 
 export default async function PropertyDetailPage({ params }: PageProps) {
-  const { formatCurrency, formatPercent } = await getFormatters();
+  const { formatCurrency, formatWeight } = await getFormatters();
   const user = await requireAuth();
   const { id } = await params;
   const t = await getTranslations("realEstate");
@@ -139,9 +135,9 @@ export default async function PropertyDetailPage({ params }: PageProps) {
         actions={<PropertyActions propertyId={property.id} />}
       />
 
-      <main className="p-4 space-y-4 max-w-5xl mx-auto">
+      <SubPageMain>
         {/* Summary stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <dl className="grid gap-3 min-[350px]:grid-cols-2 lg:grid-cols-4">
           <SummaryStat label={t("acquisitionCost")} value={formatCurrency(acquisition.total)} />
           <SummaryStat
             label={t("marketValue")}
@@ -150,7 +146,6 @@ export default async function PropertyDetailPage({ params }: PageProps) {
           <SummaryStat
             label={t("equity")}
             value={property.equity != null ? formatCurrency(property.equity) : "—"}
-            accent
           />
           <SummaryStat
             label={t("monthlyPayment")}
@@ -158,7 +153,7 @@ export default async function PropertyDetailPage({ params }: PageProps) {
               mortgageSummary ? formatCurrency(mortgageSummary.monthlyPayment) : "—"
             }
           />
-        </div>
+        </dl>
 
         {/* Chart */}
         {chartData.length > 0 && (
@@ -179,38 +174,44 @@ export default async function PropertyDetailPage({ params }: PageProps) {
           </Card>
         )}
 
-        {/* Acquisition cost */}
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("acquisitionCost")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Row label={`${t("purchasePrice")} (${t("excludingTaxes")})`} value={formatCurrency(acquisition.purchasePrice)} />
-            <Row label={`${t("vat")} (${formatPercent(property.vatRate).replace("+", "")})`} value={formatCurrency(acquisition.vat)} />
-            <Row label={`${t("transferTax")} (${formatPercent(property.transferTaxRate).replace("+", "")})`} value={formatCurrency(acquisition.transferTax)} />
-            <Row label={t("purchaseCosts")} value={formatCurrency(acquisition.purchaseCosts)} />
-            <Row label={t("acquisitionCost")} value={formatCurrency(acquisition.total)} strong />
-          </CardContent>
-        </Card>
-
-        {/* Mortgage summary */}
-        {mortgageSummary && (
+        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+          {/* Acquisition cost */}
           <Card>
             <CardHeader>
-              <CardTitle>{t("mortgageSummary")}</CardTitle>
+              <CardTitle>{t("acquisitionCost")}</CardTitle>
             </CardHeader>
             <CardContent>
-              <Row label={t("loanAmount")} value={formatCurrency(property.mortgage!.loanAmount)} />
-              <Row label={t("downPayment")} value={formatCurrency(mortgageSummary.downPayment)} />
-              <Row label={t("monthlyPayment")} value={formatCurrency(mortgageSummary.monthlyPayment)} />
-              <Row label={t("remainingBalance")} value={formatCurrency(mortgageSummary.remainingBalance)} strong />
-              <Row label={t("pendingQuotas")} value={String(mortgageSummary.pendingQuotas)} />
-              <Row label={t("remainingYears")} value={String(mortgageSummary.remainingYears)} />
-              <Row label={t("totalInterest")} value={formatCurrency(mortgageSummary.totalInterest)} />
-              <Row label={t("paidToDate")} value={formatCurrency(mortgageSummary.paidToDate)} />
+              <dl className="-my-2.5">
+                <Row label={`${t("purchasePrice")} (${t("excludingTaxes")})`} value={formatCurrency(acquisition.purchasePrice)} />
+                <Row label={`${t("vat")} (${formatWeight(property.vatRate)})`} value={formatCurrency(acquisition.vat)} />
+                <Row label={`${t("transferTax")} (${formatWeight(property.transferTaxRate)})`} value={formatCurrency(acquisition.transferTax)} />
+                <Row label={t("purchaseCosts")} value={formatCurrency(acquisition.purchaseCosts)} />
+                <Row label={t("acquisitionCost")} value={formatCurrency(acquisition.total)} strong />
+              </dl>
             </CardContent>
           </Card>
-        )}
+
+          {/* Mortgage summary */}
+          {mortgageSummary && (
+            <Card>
+              <CardHeader>
+                <CardTitle>{t("mortgageSummary")}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <dl className="-my-2.5">
+                  <Row label={t("loanAmount")} value={formatCurrency(property.mortgage!.loanAmount)} />
+                  <Row label={t("downPayment")} value={formatCurrency(mortgageSummary.downPayment)} />
+                  <Row label={t("monthlyPayment")} value={formatCurrency(mortgageSummary.monthlyPayment)} />
+                  <Row label={t("remainingBalance")} value={formatCurrency(mortgageSummary.remainingBalance)} strong />
+                  <Row label={t("pendingQuotas")} value={String(mortgageSummary.pendingQuotas)} />
+                  <Row label={t("remainingYears")} value={String(mortgageSummary.remainingYears)} />
+                  <Row label={t("totalInterest")} value={formatCurrency(mortgageSummary.totalInterest)} />
+                  <Row label={t("paidToDate")} value={formatCurrency(mortgageSummary.paidToDate)} />
+                </dl>
+              </CardContent>
+            </Card>
+          )}
+        </div>
 
         {/* Owner splits */}
         {property.ownerSplits.length > 0 && (
@@ -218,19 +219,21 @@ export default async function PropertyDetailPage({ params }: PageProps) {
             <CardHeader>
               <CardTitle>{t("ownerSplit")}</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="grid gap-x-8 gap-y-5 md:grid-cols-2">
               {property.ownerSplits.map((o) => (
-                <div key={o.ownerId} className="space-y-1">
-                  <div className="flex justify-between">
-                    <span className="font-medium">{o.name}</span>
-                    <span className="text-sm text-muted-foreground">
-                      {o.sharePct}%
+                <div key={o.ownerId}>
+                  <p className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="font-semibold">{o.name}</span>
+                    <span className="text-muted-foreground tabular-nums">
+                      {formatWeight(o.sharePct / 100)}
                     </span>
-                  </div>
-                  <Row label={t("downPayment")} value={formatCurrency(o.downPayment)} />
-                  <Row label={t("paidToDate")} value={formatCurrency(o.paidToDate)} />
-                  <Row label={t("invested")} value={formatCurrency(o.invested)} />
-                  <Row label={t("remainingBalance")} value={formatCurrency(o.remainingBalance)} />
+                  </p>
+                  <dl>
+                    <Row label={t("downPayment")} value={formatCurrency(o.downPayment)} />
+                    <Row label={t("paidToDate")} value={formatCurrency(o.paidToDate)} />
+                    <Row label={t("invested")} value={formatCurrency(o.invested)} />
+                    <Row label={t("remainingBalance")} value={formatCurrency(o.remainingBalance)} />
+                  </dl>
                 </div>
               ))}
             </CardContent>
@@ -272,7 +275,7 @@ export default async function PropertyDetailPage({ params }: PageProps) {
             </Card>
           </>
         )}
-      </main>
+      </SubPageMain>
     </div>
   );
 }

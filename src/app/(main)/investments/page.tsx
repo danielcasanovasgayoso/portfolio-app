@@ -39,7 +39,7 @@ export default async function InvestmentsPage() {
               <Link
                 href="/investments/transactions/new"
                 aria-label={t("addFirstTransaction")}
-                className="inline-flex items-center justify-center h-9 w-9 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors active:scale-95"
+                className="inline-flex items-center justify-center h-10 w-10 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors active:scale-95"
               >
                 <Plus className="h-5 w-5" />
               </Link>
@@ -73,6 +73,10 @@ async function InvestmentsContent({ userId }: { userId: string }) {
 
   const accentColors = assignAssetAccentColors(allHoldings.map((h) => h.id));
   const totalMarketValue = data.totals.total?.marketValue ?? 0;
+  const latestPriceDate = allHoldings.reduce<string | null>(
+    (latest, h) => (!h.manualPricing && h.priceDate && h.priceDate > (latest ?? "") ? h.priceDate : latest),
+    null
+  );
 
   // Per-holding allocation by market value, reusing each holding's accent color.
   const allocationItems: AllocationItem[] = allHoldings.map((h) => ({
@@ -92,12 +96,12 @@ async function InvestmentsContent({ userId }: { userId: string }) {
   return (
     <>
       {/* Summary Card */}
-      <div className="px-4 md:px-8 mb-6">
-        <PortfolioSummaryCard totals={data.totals.total} />
+      <div className="px-4 md:px-8 mb-4">
+        <PortfolioSummaryCard totals={data.totals.total} latestPriceDate={latestPriceDate} />
       </div>
 
       {/* Quick links into the domain's sub-screens */}
-      <div className="px-4 md:px-8 mb-6 flex gap-3">
+      <div className="px-4 md:px-8 mb-6 flex gap-2 sm:gap-3">
         <QuickLink href="/investments/transactions" icon={FileText} label={t("transactions")} />
         <QuickLink href="/investments/import" icon={Mail} label={t("importFromGmail")} />
         <QuickLink href="/investments/tax" icon={Landmark} label={t("taxes")} />
@@ -105,7 +109,7 @@ async function InvestmentsContent({ userId }: { userId: string }) {
 
       {/* Allocation by weight — makes relative sizing obvious */}
       {allocationItems.length > 1 && (
-        <div className="px-4 md:px-8 mb-12">
+        <div className="px-4 md:px-8 mb-8">
           <AllocationBreakdown items={allocationItems} />
         </div>
       )}
@@ -119,6 +123,7 @@ async function InvestmentsContent({ userId }: { userId: string }) {
           totals={s.totals}
           totalPortfolioValue={totalMarketValue}
           accentColors={accentColors}
+          latestPriceDate={latestPriceDate}
         />
       ))}
     </>
@@ -131,7 +136,7 @@ function InvestmentsContentSkeleton() {
       <div className="px-4 md:px-8 mb-6">
         <PortfolioSummarySkeleton />
       </div>
-      <div className="px-4 md:px-8 mb-12">
+      <div className="px-4 md:px-8 mb-8">
         <PortfolioAllocationBreakdownSkeleton />
       </div>
       <PortfolioSectionSkeleton />
@@ -153,9 +158,9 @@ function QuickLink({
   return (
     <Link
       href={href}
-      className="flex-1 flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-border bg-card px-2 sm:px-4 py-3 text-center text-xs sm:text-sm font-medium hover:bg-muted/50 transition-colors active:scale-[0.98]"
+      className="flex-1 flex flex-col sm:flex-row items-center justify-start sm:justify-center gap-1.5 sm:gap-2 rounded-lg bg-card shadow-ambient px-2 sm:px-4 py-3 text-center text-xs sm:text-sm font-medium hover:bg-muted transition-colors active:scale-[0.98]"
     >
-      <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+      <Icon className="h-4 w-4 shrink-0 text-primary-text" aria-hidden />
       {label}
     </Link>
   );

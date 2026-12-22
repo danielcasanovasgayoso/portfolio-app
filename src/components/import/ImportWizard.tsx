@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { ImportStepFetch } from "./ImportStepFetch";
 import { ImportStepPreview } from "./ImportStepPreview";
 import { ImportStepConfirm } from "./ImportStepConfirm";
@@ -13,6 +14,7 @@ interface ImportWizardProps {
 }
 
 export function ImportWizard({ canFetch }: ImportWizardProps) {
+  const t = useTranslations("import");
   const [step, setStep] = useState<ImportStep>("fetch");
   const [batchId, setBatchId] = useState<string | null>(null);
   const [summary, setSummary] = useState<ImportBatchSummary | null>(null);
@@ -62,26 +64,26 @@ export function ImportWizard({ canFetch }: ImportWizardProps) {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Progress indicator */}
       <div className="flex items-center justify-center gap-2">
         <StepIndicator
           step={1}
-          label="Fetch"
+          label={t("stepFetch")}
           isActive={step === "fetch"}
           isComplete={step !== "fetch"}
         />
-        <div className="h-px w-8 bg-border" />
+        <div className="h-px w-4 bg-border sm:w-8" />
         <StepIndicator
           step={2}
-          label="Preview"
+          label={t("stepPreview")}
           isActive={step === "preview"}
           isComplete={step === "confirm"}
         />
-        <div className="h-px w-8 bg-border" />
+        <div className="h-px w-4 bg-border sm:w-8" />
         <StepIndicator
           step={3}
-          label="Import"
+          label={t("stepImport")}
           isActive={step === "confirm"}
           isComplete={!!importResult}
         />

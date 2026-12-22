@@ -54,19 +54,14 @@ export function BenchmarkSelect({ currentIsin, defaultName, options }: Benchmark
 
   return (
     <Select value={value} onValueChange={handleChange} disabled={isPending}>
-      <SelectTrigger aria-label={t("benchmark")} className="w-full min-w-0">
-        <SelectValue className="min-w-0">
-          <span className="truncate">{labelFor(value)}</span>
-        </SelectValue>
+      <SelectTrigger aria-label={t("benchmark")} className="w-full">
+        <SelectValue>{labelFor(value)}</SelectValue>
       </SelectTrigger>
       <SelectContent>
-        {/* Fund names are long: wrap them so similar ones stay distinguishable. */}
-        <SelectItem value={DEFAULT_VALUE} className="py-1.5">
-          <span className="whitespace-normal">{defaultName}</span>
-        </SelectItem>
+        <SelectItem value={DEFAULT_VALUE}>{defaultName}</SelectItem>
         {options.map((o) => (
-          <SelectItem key={o.isin} value={o.isin} className="py-1.5">
-            <span className="whitespace-normal">{o.name}</span>
+          <SelectItem key={o.isin} value={o.isin}>
+            {o.name}
           </SelectItem>
         ))}
       </SelectContent>

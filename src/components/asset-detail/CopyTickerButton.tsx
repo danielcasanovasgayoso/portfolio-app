@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { Copy, Check } from "lucide-react";
 
 export function CopyTickerButton({ ticker }: { ticker: string }) {
+  const t = useTranslations("assetDetail");
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -15,10 +17,11 @@ export function CopyTickerButton({ ticker }: { ticker: string }) {
   return (
     <button
       onClick={handleCopy}
-      className="mr-2 text-muted-foreground hover:text-foreground transition-colors"
-      aria-label="Copy ticker"
+      type="button"
+      className="-my-2 inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      aria-label={t("copyTicker")}
     >
-      {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
+      {copied ? <Check className="h-4 w-4 text-gain" /> : <Copy className="h-4 w-4" />}
     </button>
   );
 }

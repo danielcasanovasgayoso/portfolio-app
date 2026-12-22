@@ -1,6 +1,7 @@
 import { Suspense } from "react";
-import { SubPageHeader } from "@/components/layout/PageHeader";
+import { SubPageHeader, SubPageMain } from "@/components/layout/PageHeader";
 import { getTranslations } from "next-intl/server";
+import { Notice } from "@/components/ui/notice";
 import { GmailConnectCard, ImportWizard } from "@/components/import";
 import { checkGmailConnection } from "@/actions/import";
 import { requireAuth } from "@/lib/auth";
@@ -30,27 +31,23 @@ export default async function ImportPage({
         backLabel={t("goBack")}
       />
 
-      <main className="p-4 space-y-6">
+      <SubPageMain>
         {/* Status messages */}
         {error && (
-          <div className="rounded-md bg-destructive/10 p-4 text-destructive">
-            {error}
-          </div>
+          <Notice tone="error">{error}</Notice>
         )}
         {success && (
-          <div className="rounded-md bg-green-50 p-4 text-green-800 dark:bg-green-900/20 dark:text-green-200">
-            {success}
-          </div>
+          <Notice tone="success">{success}</Notice>
         )}
 
         <Suspense
           fallback={
-            <div className="h-48 animate-pulse rounded-lg bg-muted" />
+            <div className="h-48 animate-pulse rounded-xl bg-muted" />
           }
         >
           <ImportContent />
         </Suspense>
-      </main>
+      </SubPageMain>
     </div>
   );
 }
