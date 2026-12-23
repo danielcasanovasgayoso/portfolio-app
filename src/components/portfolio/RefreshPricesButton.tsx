@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { SyncStatus } from "@/components/ui/sync-status";
-import { RefreshCw } from "lucide-react";
+import { AlertCircle, Check, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SSEEvent } from "@/types/price-refresh";
 
@@ -88,20 +88,33 @@ export function RefreshPricesButton() {
     };
   }, [status, router, debouncedRefresh]);
 
+  const OutcomeIcon =
+    status === "success" ? Check : status === "error" ? AlertCircle : null;
+
   return (
     <div className="flex items-center gap-2">
+      {/* On phones the text does not fit beside the page title: the button
+          shows the outcome instead, and the text is left to screen readers. */}
       {status === "syncing" && progress.total > 0 && (
         <SyncStatus tone="progress" className="hidden sm:flex">
           {t("updatingCount", { updated: progress.updated, total: progress.total })}
         </SyncStatus>
       )}
-      {status === "success" && <SyncStatus tone="success">{t("synced")}</SyncStatus>}
-      {status === "error" && <SyncStatus tone="error">{t("error")}</SyncStatus>}
+      {status === "success" && (
+        <SyncStatus tone="success" className="max-sm:sr-only">
+          {t("synced")}
+        </SyncStatus>
+      )}
+      {status === "error" && (
+        <SyncStatus tone="error" className="max-sm:sr-only">
+          {t("error")}
+        </SyncStatus>
+      )}
 
-      {/* Matches the sibling add button: h-9 w-9 rounded-lg header action */}
+      {/* Matches the sibling add button: size-10 rounded-md, size-5 icon */}
       <Button
         variant="outline"
-        size="icon-sm"
+        size="icon"
         onClick={handleRefresh}
         disabled={status === "syncing"}
         aria-label={
@@ -112,14 +125,21 @@ export function RefreshPricesButton() {
             : t("refresh")
         }
         className={cn(
-          "rounded-lg border-border transition-all duration-300",
+          "size-10 rounded-md border-border transition-all duration-300",
           "hover:border-primary/50 hover:bg-primary/5 hover:text-primary-text",
-          status === "syncing" && "border-primary bg-primary/10 text-primary-text"
+          status === "syncing" && "border-primary bg-primary/10 text-primary-text",
+          status === "success" && "max-sm:bg-gain-muted max-sm:text-gain",
+          status === "error" && "max-sm:bg-loss-muted max-sm:text-loss"
         )}
       >
+        {OutcomeIcon && <OutcomeIcon aria-hidden="true" className="size-5 sm:hidden" />}
         <RefreshCw
           aria-hidden="true"
-          className={cn("h-4 w-4", status === "syncing" && "animate-spin")}
+          className={cn(
+            "size-5",
+            status === "syncing" && "animate-spin",
+            OutcomeIcon && "max-sm:hidden"
+          )}
         />
       </Button>
     </div>
