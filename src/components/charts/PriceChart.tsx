@@ -108,7 +108,7 @@ export function PriceChart({
   const { formatCurrency, formatPercent, intlLocale } = useFormatters();
   const t = useTranslations("chart");
   const gradientId = useId();
-  const [timeframe, setTimeframe] = useState<Timeframe>("YTD");
+  const [timeframe, setTimeframe] = useState<Timeframe>("1Y");
   const mainLabel = seriesLabel ?? t("value");
 
   const visible = useMemo(

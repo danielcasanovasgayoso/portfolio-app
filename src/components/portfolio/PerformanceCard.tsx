@@ -31,7 +31,7 @@ export function PerformanceCard({ periods, benchmarkName }: PerformanceCardProps
   const t = useTranslations("portfolioChart");
   const { formatCurrency, formatPercent, formatDate } = useFormatters();
   const [selected, setSelected] = useState<PerformancePeriod>(
-    periods.find((p) => p.period === "YTD")?.period ?? periods[0]?.period ?? "ALL"
+    periods.find((p) => p.period === "1Y")?.period ?? periods[0]?.period ?? "ALL"
   );
 
   const current = periods.find((p) => p.period === selected);
