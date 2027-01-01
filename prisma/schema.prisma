@@ -415,3 +415,15 @@ model RateLimit {
   windowStart DateTime @db.Timestamptz(3)
   count       Int
 }
+
+// A personal asset with optional financing, or a standalone debt. Inputs and
+// dated events are validated as one atomic document by PersonalItemSchema.
+// Never store derived balances. The stable key survives backup round trips.
+model PersonalItem {
+  id       String @default(uuid())
+  userId   String
+  revision Int    @default(1)
+  payload  Json
+
+  @@id([userId, id])
+}

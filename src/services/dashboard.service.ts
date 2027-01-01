@@ -1,7 +1,8 @@
-// Dashboard: the ONLY place where the three domains (wallet, investments,
-// real estate) are aggregated, and strictly read-only. It composes each
+// Dashboard: the ONLY place where the four domains (wallet, investments,
+// real estate, personal assets) are aggregated, and strictly read-only. It composes each
 // domain's public summary — it never reaches into another domain's entities.
 
+import { getPersonalOverview } from "./personal.service";
 import { getWalletSummary, getWalletBalanceHistory } from "@/services/wallet.service";
 import {
   getInvestmentsSummary,
@@ -26,6 +27,7 @@ export interface DashboardData {
     gainLossPercent: number;
     holdingsCount: number;
   };
+  personal: Awaited<ReturnType<typeof getPersonalOverview>>["summary"];
   realEstate: {
     userEquity: number;
     userGain: number;
@@ -49,6 +51,7 @@ export async function getDashboardData(userId: string): Promise<DashboardData> {
     walletHistory,
     investmentsHistory,
     realEstateHistory,
+    personal,
   ] = await Promise.all([
     getWalletSummary(userId),
     getInvestmentsSummary(userId),
@@ -56,10 +59,11 @@ export async function getDashboardData(userId: string): Promise<DashboardData> {
     getWalletBalanceHistory(userId),
     getPortfolioValueHistory(userId),
     getRealEstateEquityHistory(userId),
+    getPersonalOverview(userId),
   ]);
 
   const netWorth =
-    wallet.balance + investments.marketValue + realEstate.userEquity;
+    wallet.balance + investments.marketValue + realEstate.userEquity + personal.summary.net;
 
   return {
     netWorth: Math.round(netWorth * 100) / 100,
@@ -79,7 +83,9 @@ export async function getDashboardData(userId: string): Promise<DashboardData> {
       userGainPercent: realEstate.userGainPercent,
       propertiesCount: realEstate.propertiesCount,
     },
+    personal: personal.summary,
     histories: {
+      personal: personal.history,
       wallet: walletHistory,
       investments: investmentsHistory,
       realEstate: realEstateHistory,
@@ -87,6 +93,7 @@ export async function getDashboardData(userId: string): Promise<DashboardData> {
     isEmpty:
       wallet.movementsCount === 0 &&
       investments.holdingsCount === 0 &&
-      realEstate.propertiesCount === 0,
+      realEstate.propertiesCount === 0 &&
+      personal.summary.count === 0,
   };
 }

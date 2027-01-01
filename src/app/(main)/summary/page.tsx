@@ -3,6 +3,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import {
+  Car,
   Wallet,
   TrendingUp,
   Home,
@@ -27,6 +28,7 @@ import { DashboardSkeleton } from "@/components/skeletons";
 const DOMAIN_COLORS = {
   wallet: "var(--series-wallet)",
   investments: "var(--series-investments)",
+  personal: "var(--series-personal)",
   realEstate: "var(--series-real-estate)",
 } as const;
 
@@ -91,6 +93,14 @@ async function DashboardContent({ userId }: { userId: string }) {
       gainLoss: data.realEstate.userGain,
       gainLossPercent: data.realEstate.userGainPercent,
     },
+    {
+      href: "/personal",
+      icon: Car,
+      color: DOMAIN_COLORS.personal,
+      title: t("personal"),
+      value: data.personal.net,
+      description: t("personalDescription"),
+    },
   ];
   // A domain in debt has no share of the total, so it is left out of the bar.
   const positiveTotal = domains.reduce((sum, d) => sum + Math.max(d.value, 0), 0);
@@ -124,6 +134,13 @@ async function DashboardContent({ userId }: { userId: string }) {
               color: DOMAIN_COLORS.realEstate,
               value: data.realEstate.userEquity,
               history: data.histories.realEstate,
+            },
+            {
+              id: "personal",
+              label: t("personal"),
+              color: DOMAIN_COLORS.personal,
+              value: data.personal.net,
+              history: data.histories.personal,
             },
           ]}
         />
@@ -225,6 +242,7 @@ async function DashboardEmptyState() {
   const t = await getTranslations("dashboard");
 
   const links = [
+    { href: "/personal/new", label: t("goToPersonal"), icon: <Car className="w-4 h-4" /> },
     { href: "/wallet", label: t("goToWallet"), icon: <Wallet className="w-4 h-4" /> },
     { href: "/investments", label: t("goToInvestments"), icon: <TrendingUp className="w-4 h-4" /> },
     { href: "/real-estate", label: t("goToRealEstate"), icon: <Home className="w-4 h-4" /> },
@@ -243,7 +261,7 @@ async function DashboardEmptyState() {
           <p className="text-muted-foreground text-sm sm:text-base max-w-sm mb-8">
             {t("emptyDescription")}
           </p>
-          <div className="flex flex-col sm:flex-row gap-3">
+          <div className="flex flex-col sm:flex-row flex-wrap justify-center gap-3">
             {links.map((l) => (
               <Link
                 key={l.href}

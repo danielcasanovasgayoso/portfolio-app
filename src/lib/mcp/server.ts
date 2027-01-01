@@ -8,15 +8,17 @@ import { registerOverviewTools } from "./tools/overview";
 import { registerWalletTools } from "./tools/wallet";
 import { registerInvestmentTools } from "./tools/investments";
 import { registerRealEstateTools } from "./tools/real-estate";
+import { registerPersonalTools } from "./tools/personal";
 import { registerImportTools } from "./tools/imports";
 
 export const MCP_SERVER_NAME = "portfolio-tracker";
 export const MCP_SERVER_VERSION = "1.0.0";
 
-const INSTRUCTIONS = `Personal net-worth tracker of the signed-in user, with three independent domains:
+const INSTRUCTIONS = `Personal net-worth tracker of the signed-in user, with four independent domains:
 - Wallet: cash deposits and withdrawals; the balance is their running sum.
 - Investments: funds, ETFs, stocks and pension plans. Holdings are derived from transactions (FIFO cost basis) and valued with market prices.
 - Real estate: properties with manual valuations, ownership split and mortgage amortization. Only the user's ownership share counts towards net worth.
+- Personal items: vehicles and other assets net of financing, plus standalone loans. See list_personal_items.
 
 Conventions:
 - Amounts are in EUR unless an asset says otherwise. Dates are YYYY-MM-DD.
@@ -39,6 +41,7 @@ export function createPortfolioMcpServer(user: AuthUser): McpServer {
   registerWalletTools(ctx);
   registerInvestmentTools(ctx);
   registerRealEstateTools(ctx);
+  registerPersonalTools(ctx);
   registerImportTools(ctx);
 
   return server;

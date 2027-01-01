@@ -4,7 +4,7 @@
 
 import { mergeSeries, type SeriesPoint } from "@/lib/series";
 
-export const NET_WORTH_DOMAINS = ["wallet", "investments", "realEstate"] as const;
+export const NET_WORTH_DOMAINS = ["wallet", "investments", "realEstate", "personal"] as const;
 
 export type NetWorthDomain = (typeof NET_WORTH_DOMAINS)[number];
 

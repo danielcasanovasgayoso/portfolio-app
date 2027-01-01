@@ -132,6 +132,7 @@
   /* Series colors. Checked for color-blind separation and 3:1 contrast. */
   --series-investments: #4648D4;
   --series-real-estate: #0D9488;
+  --series-personal: #BE4379;
   --series-wallet: #D97706;
 
   --shadow-ambient: 0px 1px 2px rgba(24, 20, 69, 0.04), 0px 8px 24px -12px rgba(70, 72, 212, 0.14);
@@ -186,6 +187,7 @@
 
   --series-investments: #7C7FF5;
   --series-real-estate: #0D9F8F;
+  --series-personal: #F478A9;
   --series-wallet: #D97706;
 
   --shadow-ambient: 0px 10px 40px -10px rgba(96, 99, 238, 0.08); /* Indigo void glow */
@@ -205,6 +207,7 @@
   --loss: #FFC2BD;
   --series-investments: #B4B6FF;
   --series-real-estate: #5EEAD4;
+  --series-personal: #FFA8CF;
   --series-wallet: #FBBF24;
   background: linear-gradient(135deg, #1E1B4B 0%, #4338CA 100%);
   color: white;

@@ -128,6 +128,7 @@ describe("USER_SCOPED_MODELS", () => {
       "ImportBatch",
       "Settings",
       "Property",
+      "PersonalItem",
       "PropertyOwner",
       "PropertyValuation",
       "Mortgage",

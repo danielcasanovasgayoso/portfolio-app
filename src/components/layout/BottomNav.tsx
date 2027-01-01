@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -7,19 +8,47 @@ import { LayoutDashboard, Wallet, TrendingUp, Home, Settings } from "lucide-reac
 import { cn } from "@/lib/utils";
 
 // The five app domains, always reachable: Dashboard, Wallet, Investments,
-// Real Estate and Settings. Domain-specific actions (add movement, add
+// Goods and Settings. Domain-specific actions (add movement, add
 // transaction, add property) live inside each domain's screens.
 const navItems = [
   { href: "/summary", labelKey: "dashboard", icon: LayoutDashboard },
   { href: "/wallet", labelKey: "wallet", icon: Wallet },
   { href: "/investments", labelKey: "investments", icon: TrendingUp },
-  { href: "/real-estate", labelKey: "realEstate", icon: Home },
+  { href: "/real-estate", labelKey: "goods", icon: Home },
   { href: "/settings", labelKey: "settings", icon: Settings },
 ] as const;
+
+const sectionKey = "goods-section";
+const defaultSection = () => "/real-estate";
+function lastSection() {
+  try {
+    return localStorage.getItem(sectionKey) === "/personal" ? "/personal" : defaultSection();
+  } catch {
+    return defaultSection();
+  }
+}
+function subscribe(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(sectionKey, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(sectionKey, callback);
+  };
+}
 
 export function BottomNav() {
   const t = useTranslations("nav");
   const pathname = usePathname();
+  const saved = useSyncExternalStore(subscribe, lastSection, defaultSection);
+  const section = pathname.startsWith("/personal") ? "/personal"
+    : pathname.startsWith("/real-estate") ? "/real-estate" : null;
+  useEffect(() => {
+    if (!section) return;
+    try {
+      localStorage.setItem(sectionKey, section);
+      window.dispatchEvent(new Event(sectionKey));
+    } catch { /* Storage is optional. */ }
+  }, [section]);
 
   return (
     <nav
@@ -31,12 +60,13 @@ export function BottomNav() {
           Equal columns: the bar does not shift when the active tab changes. */}
       <ul className="grid grid-cols-5 rounded-lg border border-border bg-card p-1 shadow-lg shadow-black/10 dark:shadow-black/40">
         {navItems.map((item) => {
-          const isActive = pathname.startsWith(item.href);
+          const href = item.labelKey === "goods" ? section ?? saved : item.href;
+          const isActive = pathname.startsWith(href);
 
           return (
             <li key={item.href} className="min-w-0">
               <Link
-                href={item.href}
+                href={href}
                 prefetch={true}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(

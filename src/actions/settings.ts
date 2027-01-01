@@ -1,5 +1,6 @@
 "use server";
 
+import { backupItemSchema } from "@/lib/personal";
 import { db } from "@/lib/db";
 import { scopedDb } from "@/lib/scoped-db";
 import { testApiKey } from "@/lib/eodhd";
@@ -335,7 +336,7 @@ export async function exportPortfolioData(): Promise<{
 
     // Fetch all user's data
     const sdb = scopedDb(userId);
-    const [assets, transactions, cashMovements, properties] = await Promise.all([
+    const [assets, transactions, cashMovements, properties, personalItems] = await Promise.all([
       sdb.asset.findMany({ orderBy: { name: "asc" } }),
       sdb.transaction.findMany({
         orderBy: { date: "desc" },
@@ -352,6 +353,7 @@ export async function exportPortfolioData(): Promise<{
           },
         },
       }),
+      sdb.personalItem.findMany({ select: { id: true, payload: true } }),
     ]);
 
     const exportData = {
@@ -361,7 +363,9 @@ export async function exportPortfolioData(): Promise<{
         totalTransactions: transactions.length,
         totalCashMovements: cashMovements.length,
         totalProperties: properties.length,
+        totalPersonalItems: personalItems.length,
       },
+      personalItems: personalItems.map((row) => backupItemSchema.parse(row)),
       assets: assets.map((a) => ({
         isin: a.isin,
         ticker: a.ticker,
@@ -527,6 +531,7 @@ const ImportDataSchema = z.object({
   assets: z.array(ImportAssetSchema).max(5000),
   transactions: z.array(ImportTransactionSchema).max(50000),
   cashMovements: z.array(ImportCashMovementSchema).max(50000).optional(),
+  personalItems: z.array(backupItemSchema).max(5000).optional(),
   properties: z.array(ImportPropertySchema).max(1000).optional(),
 });
 
@@ -554,6 +559,8 @@ export async function importPortfolioData(jsonData: string): Promise<{
     cashMovementsSkipped: number;
     propertiesImported: number;
     propertiesSkipped: number;
+    personalImported: number;
+    personalSkipped: number;
   };
   error?: string;
   code?: ErrorCode;
@@ -847,6 +854,15 @@ export async function importPortfolioData(jsonData: string): Promise<{
       }
     }
 
+    const personal = data.personalItems ?? [];
+    const personalImported = personal.length
+      ? (await sdb.personalItem.createMany({
+          data: personal.map(({ id, payload }) => ({ userId, id, payload })),
+          skipDuplicates: true,
+        })).count
+      : 0;
+    revalidatePath("/personal", "layout");
+
     const { recalculateHoldings } = await import("@/services/holdings.service");
     await recalculateHoldings(userId);
 
@@ -868,6 +884,8 @@ export async function importPortfolioData(jsonData: string): Promise<{
         cashMovementsSkipped,
         propertiesImported,
         propertiesSkipped,
+        personalImported,
+        personalSkipped: personal.length - personalImported,
       },
     };
   } catch (error) {

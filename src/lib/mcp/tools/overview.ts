@@ -19,13 +19,13 @@ export function registerOverviewTools(ctx: ToolContext) {
       description:
         "Total net worth and its breakdown by domain: wallet cash, investments " +
         "(market value and unrealized gain) and real estate (the user's share of " +
-        "equity, net of mortgage). Optionally includes the evolution over time.",
+        "equity, net of mortgage), personal assets less linked and standalone loans. Optionally includes the evolution over time.",
       inputSchema: z.object({
         domains: z
           .array(z.enum(NET_WORTH_DOMAINS))
           .min(1)
           .optional()
-          .describe("Domains folded into the total. Default: all three."),
+          .describe("Domains folded into the total. Default: all four."),
         history: z
           .enum(["none", "daily", "weekly", "monthly"])
           .default("none")
@@ -35,12 +35,13 @@ export function registerOverviewTools(ctx: ToolContext) {
     },
     async ({ domains, history }) => {
       const data = await getDashboardData(ctx.user.id);
-      const enabled = domains ?? [...NET_WORTH_DOMAINS];
+      const enabled = [...new Set(domains ?? NET_WORTH_DOMAINS)];
       const netWorth = sumNetWorth(
         {
           wallet: data.wallet.balance,
           investments: data.investments.marketValue,
           realEstate: data.realEstate.userEquity,
+          personal: data.personal.net,
         },
         enabled
       );
@@ -52,6 +53,7 @@ export function registerOverviewTools(ctx: ToolContext) {
         wallet: data.wallet,
         investments: data.investments,
         realEstate: data.realEstate,
+        personal: data.personal,
         ...(history !== "none" && {
           history: sampleSeries(
             mergeNetWorthHistory(data.histories, enabled),

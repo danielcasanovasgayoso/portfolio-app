@@ -1,3 +1,6 @@
+import { monthlyPayment } from "./amortization";
+export { monthlyPayment } from "./amortization";
+
 // Mortgage amortization math (pure, no DB access).
 // Uses the standard French amortization system, rounding each row to cents
 // to mirror a typical bank/Excel amortization table.
@@ -55,21 +58,6 @@ function addMonths(date: Date, months: number): Date {
 
 function toISODate(date: Date): string {
   return date.toISOString().split("T")[0];
-}
-
-/**
- * Standard French-system monthly payment.
- * P·r / (1 − (1+r)^−n), with r = annualRate / 12.
- */
-export function monthlyPayment(
-  principal: number,
-  annualRate: number,
-  termMonths: number
-): number {
-  if (termMonths <= 0) return 0;
-  const r = annualRate / 12;
-  if (r === 0) return principal / termMonths;
-  return (principal * r) / (1 - Math.pow(1 + r, -termMonths));
 }
 
 /**

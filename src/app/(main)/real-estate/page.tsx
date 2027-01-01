@@ -1,3 +1,4 @@
+import { GoodsTabs } from "@/components/layout/GoodsTabs";
 import { Suspense } from "react";
 import Link from "next/link";
 import { ChevronRight, Plus, Home } from "lucide-react";
@@ -22,12 +23,13 @@ const addButtonClass =
 export default async function RealEstatePage() {
   const user = await requireAuth();
   const t = await getTranslations("realEstate");
+  const nav = await getTranslations("nav");
 
   return (
     <div className="min-h-screen bg-background">
       <main className="pb-nav max-w-5xl mx-auto">
         <PageHeader
-          title={t("title")}
+          title={nav("goods")}
           actions={
             <Link
               href="/real-estate/new"
@@ -39,6 +41,7 @@ export default async function RealEstatePage() {
           }
         />
 
+        <GoodsTabs />
         <Suspense fallback={<RealEstateSkeleton />}>
           <RealEstateContent userId={user.id} />
         </Suspense>

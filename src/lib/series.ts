@@ -31,7 +31,7 @@ export function extendSeriesBack(
  * Merges multiple { date, close }[] series into one by summing them over the
  * union of their dates. Each series is forward-filled (its last known value
  * carries forward) so a date present in one series but not another still sums
- * correctly. Used by the dashboard to fold the three domains into one
+ * correctly. Used by the dashboard to fold the domains into one
  * net-worth line.
  */
 export function mergeSeries(...series: SeriesPoint[][]): SeriesPoint[] {
