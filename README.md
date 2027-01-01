@@ -50,7 +50,7 @@ A personal net-worth tracker built with Next.js, organized in **four isolated da
 | Charts | Recharts |
 | i18n | next-intl |
 | MCP | `@modelcontextprotocol/server` |
-| Tests | Vitest |
+| Tests | Vitest, Playwright |
 | Deployment | Vercel |
 
 ## Getting Started
@@ -110,6 +110,7 @@ Sign in with the user created in Supabase. Settings rows are created on first us
 | `npm run lint` | Run ESLint |
 | `npm run typecheck` | Type-check with `tsc --noEmit` |
 | `npm test` | Run the Vitest suite once (`npm run test:watch` to watch) |
+| `npm run test:responsive` | Check asset layouts in WebKit and Chromium with sample data. Install browsers once with `npx playwright install --with-deps webkit chromium`. |
 | `npm run db:generate` | Generate the Prisma client |
 | `npm run db:migrate` | Create and apply migrations in development (`prisma migrate dev`) |
 | `npm run db:migrate:deploy` | Apply pending migrations (`prisma migrate deploy`) |

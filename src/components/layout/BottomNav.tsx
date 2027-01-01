@@ -52,9 +52,9 @@ export function BottomNav() {
 
   return (
     <nav
+      data-bottom-nav
       aria-label={t("label")}
-      className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-md"
-      style={{ marginBottom: "env(safe-area-inset-bottom)" }}
+      className="fixed inset-x-3 bottom-3 z-50 mx-auto mb-[env(safe-area-inset-bottom)] max-w-md"
     >
       {/* Every destination keeps its label, so none depends on knowing the icon.
           Equal columns: the bar does not shift when the active tab changes. */}

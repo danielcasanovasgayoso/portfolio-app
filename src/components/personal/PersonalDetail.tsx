@@ -5,16 +5,16 @@ import { useRouter } from "next/navigation";
 import { Pencil, Trash2, Plus } from "lucide-react";
 import { SubPageHeader, SubPageMain } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
-import { controlClass } from "@/components/ui/control";
+import { DateField, Field, Choice } from "./Fields";
 import { useFormatters } from "@/lib/use-formatters";
 import { gainTextClass } from "@/lib/formatters";
 import { deletePersonalItem, savePersonalItem } from "@/actions/personal";
 import type { PersonalItem, PersonalRecord, PersonalLoan } from "@/lib/personal";
 import { personalSnapshot } from "@/services/personal.calc";
 import { Amounts, Line } from "./Amounts";
-import { PersonalForm, Field } from "./PersonalForm";
+import { PersonalForm } from "./PersonalForm";
 
-const panel = "bg-card shadow-ambient rounded-xl p-5 space-y-3";
+const panel = "@container bg-card shadow-ambient rounded-xl p-4 sm:p-6 space-y-3";
 export function PersonalDetail({ item, today }: { item: PersonalRecord; today: string }) {
   const t = useTranslations("personal"),
     c = useTranslations("common");
@@ -101,7 +101,7 @@ export function PersonalDetail({ item, today }: { item: PersonalRecord; today: s
                 <span className="flex gap-1 items-center">
                   <span className="sensitive-amount">{f("amount" in x ? x.amount : x.value)}</span>
                   <Button
-                    size="icon-sm"
+                    size="icon"
                     variant="ghost"
                     disabled={pending}
                     aria-label={c("delete") + " " + formatDate(x.date)}
@@ -128,31 +128,26 @@ export function PersonalDetail({ item, today }: { item: PersonalRecord; today: s
               </div>
             ))}
         <details>
-          <summary className="cursor-pointer rounded-xl py-3 bg-primary/10 text-primary-text flex items-center justify-center gap-2 text-sm font-medium">
-            <Plus className="size-4" />
+          <summary className="cursor-pointer rounded-xl px-2 py-3 text-center bg-primary/10 text-primary-text flex items-center justify-center gap-2 text-sm font-medium">
+            <Plus className="size-4 shrink-0" />
             {t(valuation ? "appraise" : "adjust")}
           </summary>
           <form onSubmit={(e) => add(e, valuation)} className="mt-4 space-y-3">
             {!valuation && (
-              <label className="block text-sm">
-                {t("operation")}
-                <select className={controlClass + " w-full mt-1"} name="mode">
-                  {(["reduce", "shorten", "balance"] as const).map((x) => (
-                    <option key={x} value={x}>
-                      {t(x)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <Choice label={t("operation")} name="mode">
+                {(["reduce", "shorten", "balance"] as const).map((x) => (
+                  <option key={x} value={x}>
+                    {t(x)}
+                  </option>
+                ))}
+              </Choice>
             )}
-            <Field
+            <DateField
               label={t("date")}
               name="date"
-              type="date"
               min={valuation ? asset?.purchase : loan?.start}
               max={today}
               defaultValue={today}
-              step={1}
             />
             <Field label={t("amount")} name="amount" />
             <Button disabled={pending} className="w-full" type="submit">
@@ -173,7 +168,7 @@ export function PersonalDetail({ item, today }: { item: PersonalRecord; today: s
       />
     );
   return (
-    <div className="pb-nav">
+    <div className="personal-detail">
       <SubPageHeader
         title={name}
         backHref="/personal"
@@ -182,7 +177,7 @@ export function PersonalDetail({ item, today }: { item: PersonalRecord; today: s
           <>
             <Button
               variant="outline"
-              size="icon-sm"
+              size="icon"
               aria-label={t("edit")}
               onClick={() => setEditing("edit")}
               disabled={pending}
@@ -191,7 +186,7 @@ export function PersonalDetail({ item, today }: { item: PersonalRecord; today: s
             </Button>
             <Button
               variant="outline"
-              size="icon-sm"
+              size="icon"
               aria-label={c("delete")}
               disabled={pending}
               onClick={() => {
@@ -238,32 +233,46 @@ export function PersonalDetail({ item, today }: { item: PersonalRecord; today: s
               <summary className="cursor-pointer text-sm font-semibold py-3 text-primary-text">
                 {t("schedule")}
               </summary>
-              <div className="overflow-auto max-h-80">
-                <table className="w-full text-xs text-right tabular-nums whitespace-nowrap">
-                  <thead className="sticky top-0 bg-card">
-                    <tr>
-                      {(["date", "payment", "interest", "balance"] as const).map((x) => (
-                        <th className="p-2 first:text-left" key={x}>
-                          {t(x)}
-                        </th>
+              <table className="block w-full text-sm tabular-nums @min-[34rem]:table">
+                <thead className="sticky top-0 z-10 hidden bg-card @min-[34rem]:table-header-group">
+                  <tr>
+                    {(["date", "payment", "interest", "balance"] as const).map((x) => (
+                      <th className="px-2 py-3 text-right first:text-left" scope="col" key={x}>
+                        {t(x)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="block @min-[34rem]:table-row-group">
+                  {snapshot.schedule.map((r) => (
+                    <tr
+                      key={r.kind + r.date}
+                      className="block space-y-1.5 border-t py-3 @min-[34rem]:table-row @min-[34rem]:space-y-0"
+                    >
+                      <th
+                        scope="row"
+                        className="block text-left font-semibold @min-[34rem]:table-cell @min-[34rem]:p-2"
+                      >
+                        {formatDate(r.date)}
+                        {r.kind !== "payment" && (
+                          <div className="text-xs text-muted-foreground">{t(r.kind)}</div>
+                        )}
+                      </th>
+                      {(["payment", "interest", "balance"] as const).map((key) => (
+                        <td
+                          key={key}
+                          className="flex flex-wrap justify-between gap-x-2 text-right @min-[34rem]:table-cell @min-[34rem]:p-2"
+                        >
+                          <span className="text-muted-foreground @min-[34rem]:hidden">
+                            {t(key)}
+                          </span>
+                          <span className="sensitive-amount">{f(r[key])}</span>
+                        </td>
                       ))}
                     </tr>
-                  </thead>
-                  <tbody>
-                    {snapshot.schedule.map((r) => (
-                      <tr key={r.kind + r.date} className="border-t">
-                        <td className="text-left p-2">
-                          {formatDate(r.date)}
-                          {r.kind !== "payment" && <div>{t(r.kind)}</div>}
-                        </td>
-                        <td className="p-2 sensitive-amount">{f(r.payment)}</td>
-                        <td className="p-2 sensitive-amount">{f(r.interest)}</td>
-                        <td className="p-2 sensitive-amount">{f(r.balance)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                  ))}
+                </tbody>
+              </table>
             </details>
           </section>
         ) : (

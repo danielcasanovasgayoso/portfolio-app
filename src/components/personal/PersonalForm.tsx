@@ -1,37 +1,22 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
+import { Box, Car, Bike, CreditCard, TrendingDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { SubPageHeader, SubPageMain } from "@/components/layout/PageHeader";
-import { controlClass } from "@/components/ui/control";
+import { SubPageHeader } from "@/components/layout/PageHeader";
+import { Choice, DateField, Field } from "./Fields";
 import { Button } from "@/components/ui/button";
 import { savePersonalItem } from "@/actions/personal";
 import { PersonalItemSchema, type PersonalRecord, type PersonalAsset } from "@/lib/personal";
 import { monthAt } from "@/services/personal.calc";
 
-export function Field({
-  label,
-  ...props
-}: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <label className="block min-w-0 text-sm font-medium space-y-1.5">
-      <span>{label}</span>
-      <input
-        type="number"
-        step="0.01"
-        min="0"
-        max="1000000000"
-        required
-        {...props}
-        className={controlClass + " w-full block"}
-      />
-    </label>
-  );
-}
-
 const percent = (x: number) => Number((100 * x).toFixed(6));
-const box = "space-y-4 rounded-xl bg-card p-5 shadow-ambient";
-const grid = "grid grid-cols-1 min-[390px]:grid-cols-2 gap-3";
+const box = "@container space-y-5 rounded-xl bg-card p-4 sm:p-6 shadow-ambient";
+const grid = "grid grid-cols-1 @min-[28rem]:grid-cols-2 gap-4 [&>:only-child]:col-span-full";
+const heading = "flex items-center gap-2.5 text-base font-semibold";
+const icon = "size-5 shrink-0 text-primary-text";
+const column = "mx-auto w-full max-w-3xl px-4 md:px-8";
+
 export function PersonalForm({
   item,
   today,
@@ -46,11 +31,13 @@ export function PersonalForm({
   const t = useTranslations("personal"),
     c = useTranslations("common");
   const router = useRouter();
+  const formId = useId();
   const asset = item?.payload.asset,
     loan = item?.payload.loan;
   const [standalone, setStandalone] = useState(!!item && !asset);
   const [financed, setFinanced] = useState(!!loan || addFinance);
   const [type, setType] = useState<PersonalAsset["type"]>(asset?.type ?? "car");
+  const AssetIcon = { car: Car, motorcycle: Bike, other: Box }[type];
   const [method, setMethod] = useState<PersonalAsset["method"]>(asset?.method ?? "tiered");
   const [purchase, setPurchase] = useState(asset?.purchase ?? today);
   const [start, setStart] = useState(loan?.start ?? "");
@@ -123,27 +110,34 @@ export function PersonalForm({
     });
   }
   return (
-    <div className="pb-nav">
-      <SubPageHeader
-        title={item ? t("edit") : t("add")}
-        backHref="/personal"
-        backLabel={c("back")}
-        actions={
-          onCancel ? (
-            <Button size="sm" variant="ghost" onClick={onCancel}>
-              {c("cancel")}
-            </Button>
-          ) : undefined
-        }
-      />
-      <SubPageMain>
-        <form onSubmit={submit} className="space-y-4 mx-auto max-w-xl">
+    <div className="personal-editor">
+      <div className="mx-auto w-full max-w-3xl">
+        <SubPageHeader
+          title={item ? t("edit") : t("add")}
+          backHref="/personal"
+          backLabel={c("back")}
+          actions={
+            onCancel ? (
+              <Button
+                variant="ghost"
+                disabled={pending}
+                onClick={onCancel}
+                className="px-3 text-primary-text"
+              >
+                {c("cancel")}
+              </Button>
+            ) : undefined
+          }
+        />
+      </div>
+      <main className="min-w-0 overflow-y-auto scroll-py-5">
+        <form id={formId} onSubmit={submit} className={column + " space-y-4 py-4 sm:py-6"}>
           {!item && (
             <div className="grid grid-cols-2 rounded-lg bg-muted p-1">
               {[false, true].map((v) => (
                 <button
                   type="button"
-                  className="rounded-md py-2.5 text-sm font-medium aria-pressed:bg-card aria-pressed:shadow-sm"
+                  className="min-h-11 rounded-md px-2 py-2 text-sm font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-sm"
                   key={String(v)}
                   aria-pressed={standalone === v}
                   onClick={() => {
@@ -157,55 +151,60 @@ export function PersonalForm({
             </div>
           )}
           <section className={box}>
-            <Field
-              name="name"
-              type="text"
-              label={t("name")}
-              defaultValue={item?.payload.name}
-              maxLength={100}
-            />
+            <h2 className={heading}>
+              {standalone ? (
+                <CreditCard className={icon} aria-hidden />
+              ) : (
+                <AssetIcon className={icon} aria-hidden />
+              )}
+              {t(standalone ? "loan" : "assetDetails")}
+            </h2>
+            <div className={grid}>
+              <Field
+                name="name"
+                type="text"
+                label={t("name")}
+                defaultValue={item?.payload.name}
+                maxLength={100}
+              />
+              {!standalone && (
+                <Choice
+                  label={t("type")}
+                  value={type}
+                  onChange={(e) => {
+                    const next = e.target.value as typeof type;
+                    setType(next);
+                    if (!item) setMethod(next === "other" ? "manual" : "tiered");
+                  }}
+                >
+                  {(["car", "motorcycle", "other"] as const).map((x) => (
+                    <option key={x} value={x}>
+                      {t(x)}
+                    </option>
+                  ))}
+                </Choice>
+              )}
+            </div>
             {!standalone && (
               <>
-                <label className="block text-sm font-medium">
-                  {t("type")}
-                  <select
-                    className={controlClass + " w-full mt-1.5"}
-                    value={type}
-                    onChange={(e) => {
-                      const next = e.target.value as typeof type;
-                      setType(next);
-                      if (!item) setMethod(next === "other" ? "manual" : "tiered");
-                    }}
-                  >
-                    {(["car", "motorcycle", "other"] as const).map((x) => (
-                      <option key={x} value={x}>
-                        {t(x)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
                 <div className={grid}>
-                  <Field
+                  <DateField
                     label={t("purchase")}
-                    type="date"
-                    min="1900-01-01"
                     max={today}
-                    step={1}
                     value={purchase}
-                    onChange={(e) => setPurchase(e.target.value)}
+                    onChange={setPurchase}
                   />
                   {type !== "other" && (
-                    <Field
+                    <DateField
                       name="registered"
                       label={t("registered")}
-                      type="date"
-                      min="1900-01-01"
                       max={purchase}
-                      step={1}
-                      required={false}
+                      optional
                       defaultValue={asset?.registered}
                     />
                   )}
+                </div>
+                <div className={grid}>
                   <Field name="price" label={t("price")} min={0.01} defaultValue={asset?.price} />
                   {!asset && <Field name="current" label={t("current")} required={false} />}
                 </div>
@@ -214,35 +213,25 @@ export function PersonalForm({
           </section>
           {!standalone && (
             <section className={box}>
-              <label className="block font-semibold">
+              <h2 className={heading}>
+                <TrendingDown className={icon} aria-hidden />
                 {t("method")}
-                <select
-                  className={controlClass + " w-full mt-2 font-normal"}
-                  value={method}
-                  onChange={(e) => setMethod(e.target.value as typeof method)}
-                >
-                  {(["manual", "linear", "percentage", "tiered"] as const).map((x) => (
-                    <option key={x} value={x}>
-                      {t(x)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {method === "linear" && (
-                <Field name="annualLoss" label={t("annualLoss")} defaultValue={asset?.annualLoss} />
-              )}
-              {method === "percentage" && (
-                <Field
-                  name="annual"
-                  label={t("annual")}
-                  max={100}
-                  defaultValue={percent(asset?.rates[0] ?? 0.1)}
-                />
-              )}
+              </h2>
+              <Choice
+                label={t("calculation")}
+                value={method}
+                onChange={(e) => setMethod(e.target.value as typeof method)}
+              >
+                {(["manual", "linear", "percentage", "tiered"] as const).map((x) => (
+                  <option key={x} value={x}>
+                    {t(x)}
+                  </option>
+                ))}
+              </Choice>
               {method === "tiered" && (
                 <>
                   <p className="text-sm text-muted-foreground">{t("tierHint")}</p>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 @min-[23rem]:grid-cols-3 gap-3">
                     {tiers.map((v, i) => (
                       <Field
                         key={i}
@@ -255,7 +244,7 @@ export function PersonalForm({
                       />
                     ))}
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2 [&>button]:min-h-11">
                     <Button
                       type="button"
                       variant="outline"
@@ -278,23 +267,45 @@ export function PersonalForm({
                 </>
               )}
               {method !== "manual" && (
-                <Field name="floor" label={t("floor")} defaultValue={asset?.floor ?? 0} />
+                <div className={grid}>
+                  {method === "linear" && (
+                    <Field
+                      name="annualLoss"
+                      label={t("annualLoss")}
+                      defaultValue={asset?.annualLoss}
+                    />
+                  )}
+                  {method === "percentage" && (
+                    <Field
+                      name="annual"
+                      label={t("annual")}
+                      max={100}
+                      defaultValue={percent(asset?.rates[0] ?? 0.1)}
+                    />
+                  )}
+                  <Field name="floor" label={t("floor")} defaultValue={asset?.floor ?? 0} />
+                </div>
               )}
             </section>
           )}
           <section className={box}>
             {!standalone ? (
-              <label className="flex gap-3 items-center font-semibold">
+              <label className={heading + " relative min-h-11 cursor-pointer"}>
+                <CreditCard className={icon} aria-hidden />
+                {t("linked")}
                 <input
-                  className="size-5 accent-primary"
+                  className="peer sr-only"
                   type="checkbox"
                   checked={financed}
                   onChange={(e) => setFinanced(e.target.checked)}
                 />
-                {t("linked")}
+                <span
+                  aria-hidden
+                  className="ml-auto flex h-7 w-[3rem] shrink-0 items-center rounded-full bg-control p-1 transition-colors after:size-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-[1.25rem] peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2"
+                />
               </label>
             ) : (
-              <h2 className="font-semibold">{t("loan")}</h2>
+              <h2 className={heading}>{t("terms")}</h2>
             )}
             {(standalone || financed) && (
               <>
@@ -321,24 +332,14 @@ export function PersonalForm({
                     defaultValue={loan?.months}
                   />
                   <Field name="fee" label={t("fee")} defaultValue={loan?.fee ?? 0} />
-                  <Field
-                    label={t("start")}
-                    type="date"
-                    min="1900-01-01"
-                    max={today}
-                    step={1}
-                    value={loanDate}
-                    onChange={(e) => setStart(e.target.value)}
-                  />
-                  <Field
+                  <DateField label={t("start")} max={today} value={loanDate} onChange={setStart} />
+                  <DateField
                     name="first"
                     label={t("first")}
-                    type="date"
                     min={loanDate}
                     max="2200-01-01"
-                    step={1}
-                    value={first || (loanDate ? monthAt(loanDate, 1) : "")}
-                    onChange={(e) => setFirst(e.target.value)}
+                    value={first || monthAt(loanDate, 1)}
+                    onChange={setFirst}
                   />
                 </div>
                 <Field name="balloon" label={t("balloon")} defaultValue={loan?.balloon ?? 0} />
@@ -346,16 +347,20 @@ export function PersonalForm({
               </>
             )}
           </section>
+        </form>
+      </main>
+      <footer className="border-t border-border bg-background pt-3">
+        <div className={column}>
           {error && (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="mb-3 max-h-[20dvh] overflow-y-auto text-sm text-destructive">
               {error}
             </p>
           )}
-          <Button disabled={pending} className="w-full" type="submit">
+          <Button disabled={pending} className="w-full font-semibold" type="submit" form={formId}>
             {pending ? c("loading") : c("save")}
           </Button>
-        </form>
-      </SubPageMain>
+        </div>
+      </footer>
     </div>
   );
 }
