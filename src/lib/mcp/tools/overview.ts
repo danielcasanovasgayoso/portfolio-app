@@ -26,6 +26,9 @@ export function registerOverviewTools(ctx: ToolContext) {
           .min(1)
           .optional()
           .describe("Domains folded into the total. Default: all four."),
+        excludeVehicles: z.boolean().default(false).describe(
+          "Exclude cars and motorcycles with their linked loans. Keep other goods and standalone debts."
+        ),
         history: z
           .enum(["none", "daily", "weekly", "monthly"])
           .default("none")
@@ -33,8 +36,8 @@ export function registerOverviewTools(ctx: ToolContext) {
       }),
       annotations: { readOnlyHint: true },
     },
-    async ({ domains, history }) => {
-      const data = await getDashboardData(ctx.user.id);
+    async ({ domains, history, excludeVehicles }) => {
+      const data = await getDashboardData(ctx.user.id, excludeVehicles);
       const enabled = [...new Set(domains ?? NET_WORTH_DOMAINS)];
       const netWorth = sumNetWorth(
         {
@@ -50,6 +53,7 @@ export function registerOverviewTools(ctx: ToolContext) {
         currency: "EUR",
         netWorth,
         domainsIncluded: enabled,
+        excludeVehicles,
         wallet: data.wallet,
         investments: data.investments,
         realEstate: data.realEstate,

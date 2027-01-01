@@ -20,7 +20,7 @@
     "signedInAs": "Signed in as {email}",
     "willBeAbleTo": "It will be able to:",
     "permissionRead": "See your wallet, investments, real estate, other assets, debts and net worth",
-    "permissionWrite": "Add, change and delete movements, transactions and valuations on your behalf",
+    "permissionWrite": "Add, change and delete movements, transactions, valuations, personal assets and loans on your behalf",
     "redirectNotice": "Afterwards you will return to {host}. You can revoke access at any time in Settings.",
     "approve": "Allow",
     "deny": "Deny",

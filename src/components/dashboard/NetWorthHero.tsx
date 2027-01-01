@@ -9,6 +9,7 @@ import {
   mergeNetWorthHistory,
   serializeNetWorthDomains,
   sumNetWorth,
+  toggleNetWorthDomain,
   type NetWorthDomain,
 } from "@/lib/net-worth-filter";
 import type { SeriesPoint } from "@/lib/series";
@@ -68,10 +69,8 @@ export function NetWorthHero({ domains, initialEnabled }: NetWorthHeroProps) {
   const history = mergeNetWorthHistory(histories, enabled);
 
   const toggle = (id: NetWorthDomain) => {
-    const isOn = enabled.includes(id);
-    // Keep at least one domain in the total.
-    if (isOn && enabled.length === 1) return;
-    const next = isOn ? enabled.filter((d) => d !== id) : [...enabled, id];
+    const next = toggleNetWorthDomain(selected, enabled, id);
+    if (next === selected) return;
     setSelected(next);
     persistEnabled(next);
   };

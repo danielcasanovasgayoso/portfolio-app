@@ -40,6 +40,9 @@ vi.mock("@/actions/wallet", async () => {
   };
 });
 
+import { scopedDb, type ScopedDb } from "@/lib/scoped-db";
+import type { PersonalItem, PersonalRecord } from "@/lib/personal";
+import { getPersonalOverview } from "@/services/personal.service";
 import { getDashboardData } from "@/services/dashboard.service";
 import { POST } from "@/app/api/mcp/route";
 import { authenticateMcpRequest } from "@/lib/mcp/auth";
@@ -154,6 +157,14 @@ describe("/api/mcp tools", () => {
         "refresh_prices",
         "list_properties",
         "list_personal_items",
+        "get_personal_item",
+        "get_personal_loan_schedule",
+        "create_personal_item",
+        "update_personal_item",
+        "delete_personal_item",
+        "add_personal_loan_event",
+        "delete_personal_loan_event",
+        "delete_personal_valuation",
         "add_personal_valuation",
         "add_property_valuation",
         "fetch_gmail_import",
@@ -161,6 +172,9 @@ describe("/api/mcp tools", () => {
       ])
     );
     const readOnly = new Set(tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name));
+    expect(readOnly.has("get_personal_item")).toBe(true);
+    expect(readOnly.has("get_personal_loan_schedule")).toBe(true);
+    expect(tools.find(t=>t.name==="delete_personal_item")?.annotations).toMatchObject({destructiveHint:true});
     expect(readOnly.has("get_wallet")).toBe(true);
     expect(readOnly.has("add_transaction")).toBe(false);
     expect(readOnly.has("delete_transaction")).toBe(false);
@@ -182,6 +196,8 @@ describe("/api/mcp tools", () => {
     expect(JSON.parse(filtered.text)).toMatchObject({
       netWorth: -50, history: [{ date: "2020-01-01", value: -50 }],
     });
+    await callTool("get_net_worth", { excludeVehicles: true });
+    expect(getDashboardData).toHaveBeenLastCalledWith("user-a", true);
     const all = await callTool("get_net_worth");
     expect(JSON.parse(all.text).netWorth).toBe(150);
   });
@@ -239,5 +255,203 @@ describe("/api/mcp tools", () => {
     const invalid = await callTool("add_cash_movement", { type: "DEPOSIT", date: "18/12/2026", amount: 5 });
     expect(invalid.isError).toBe(true);
     expect(invalid.text).toContain("YYYY-MM-DD");
+  });
+});
+
+// Exercise the real protocol, user scope, server actions and calculations.
+// Only the backing store is replaced; no live account is changed by these tests.
+describe("MCP 1.1 personal items", () => {
+  const asset = { type: "motorcycle", price: 10000, purchase: "2020-01-01" };
+  const loan = {
+    principal: 6000,
+    months: 12,
+    rate: 0,
+    start: "2020-01-01",
+    first: "2020-02-01",
+    balloon: 1200,
+  };
+  const name = "Test bike";
+  let rows: PersonalRecord[];
+  type Where = Pick<PersonalRecord, "id" | "revision">;
+
+  beforeEach(() => {
+    rows = [];
+    vi.mocked(scopedDb).mockImplementation((userId) => {
+      expect(userId).toBe("user-a");
+      const match = (key: Where) =>
+        rows.find((row) => row.id === key.id && row.revision === key.revision);
+      return {
+        personalItem: {
+          findFirst: async ({ where }: { where: { id: string } }) =>
+            rows.find((x) => x.id === where.id) ?? null,
+          findMany: async () => rows,
+          create: async ({ data }: { data: { userId: string; payload: PersonalItem } }) => {
+            expect(data.userId).toBe(userId);
+            const row = { id: crypto.randomUUID(), revision: 1, payload: data.payload };
+            rows.push(row);
+            return row;
+          },
+          updateMany: async ({
+            where,
+            data,
+          }: {
+            where: Where;
+            data: { payload: PersonalItem; revision: { increment: number } };
+          }) => {
+            const row = match(where);
+            if (!row) return { count: 0 };
+            row.payload = data.payload;
+            row.revision += data.revision.increment;
+            return { count: 1 };
+          },
+          deleteMany: async ({ where }: { where: Where }) => {
+            const row = match(where);
+            if (!row) return { count: 0 };
+            rows.splice(rows.indexOf(row), 1);
+            return { count: 1 };
+          },
+        },
+      } as unknown as ScopedDb;
+    });
+  });
+
+  async function ok(tool: string, args: Record<string, unknown> = {}) {
+    const result = await callTool(tool, args);
+    expect(result.isError, result.text).toBe(false);
+    return JSON.parse(result.text);
+  }
+
+  it("announces the new version on initialize", async () => {
+    const result = await readMessage(
+      await POST(
+        rpc("initialize", {
+          protocolVersion: PROTOCOL,
+          capabilities: {},
+          clientInfo: { name: "test", version: "1" },
+        }),
+      ),
+    );
+    expect(result.result.serverInfo.version).toBe("1.1.0");
+  });
+
+  it("creates a financed vehicle, calculates depreciation, edits and deletes at the correct revision", async () => {
+    const created = await ok("create_personal_item", {
+      name,
+      asset,
+      loan,
+      valuation: { date: "2020-02-01", value: 8000 },
+    });
+    const { id } = created;
+    expect((await ok("list_personal_items")).items).toMatchObject([
+      { id, revision: 1, net: 8000, financed: true },
+    ]);
+    expect(await ok("get_personal_item", { id })).toMatchObject({
+      depreciation: { amount: 2000, fraction: 0.2 },
+      debt: 0,
+      net: 8000,
+      nextPayment: null,
+      asset: { registered: asset.purchase, method: "manual" },
+      loan: { balloon: 1200 },
+    });
+    const updated = await ok("update_personal_item", {
+      ...created,
+      name: "Renamed",
+      asset: { method: "percentage", rates: [0.05] },
+      loan: { fee: 50 },
+    });
+    expect(updated.revision).toBe(2);
+    expect(rows[0].payload).toMatchObject({
+      name: "Renamed",
+      asset: { rates: [0.05], valuations: [{ value: 8000 }] },
+      loan: { fee: 50, principal: 6000 },
+    });
+    expect((await callTool("update_personal_item", { ...created, name: "Stale" })).isError).toBe(
+      true,
+    );
+    expect((await callTool("delete_personal_item", created)).isError).toBe(true);
+    await ok("delete_personal_item", updated);
+    expect(rows).toHaveLength(0);
+    expect((await callTool("get_personal_item", { id })).isError).toBe(true);
+  });
+
+  it("preserves appraisal compatibility, rejects duplicates, and removes only the requested date", async () => {
+    const { id } = await ok("create_personal_item", { name, asset });
+    const date = "2020-03-01";
+    const appraised = await ok("add_personal_valuation", { id, date, value: 8200 });
+    expect((await callTool("add_personal_valuation", { id, date, value: 1 })).isError).toBe(true);
+    await ok("delete_personal_valuation", { ...appraised, date });
+    expect((await ok("get_personal_item", { id })).value).toBe(10000);
+    expect((await callTool("get_personal_loan_schedule", { id })).isError).toBe(true);
+  });
+
+  it("paginates installments and recalculates a standalone debt after dated adjustments", async () => {
+    const key = await ok("create_personal_item", { name: "Loan", loan });
+    const id = key.id;
+    expect(await ok("get_personal_loan_schedule", { id, limit: 1 })).toMatchObject({
+      totalRows: 12,
+      nextOffset: 1,
+      rows: [{ principal: 400, interest: 0, balance: 5600 }],
+    });
+    expect(await ok("get_personal_loan_schedule", { id, offset: 11 })).toMatchObject({
+      nextOffset: null,
+      rows: [{ payment: 1600, balance: 0 }],
+    });
+    const date = "2020-02-01";
+    expect(
+      (await callTool("add_personal_loan_event", { ...key, date, mode: "reduce", amount: 6000 }))
+        .isError,
+    ).toBe(true);
+    const adjusted = await ok("add_personal_loan_event", {
+      ...key,
+      date,
+      mode: "shorten",
+      amount: 800,
+    });
+    expect((await ok("get_personal_loan_schedule", { id })).totalRows).toBe(11);
+    const restored = await ok("delete_personal_loan_event", { ...adjusted, date });
+    expect((await ok("get_personal_loan_schedule", { id })).totalRows).toBe(12);
+    await ok("add_personal_loan_event", { ...restored, date, mode: "balance", amount: 0 });
+    expect((await ok("get_personal_loan_schedule", { id })).totalRows).toBe(2);
+    expect((await callTool("add_personal_valuation", { id, date, value: 1 })).isError).toBe(true);
+  });
+
+  it("adds, edits and unlinks financing without losing asset history", async () => {
+    const created = await ok("create_personal_item", { name, asset });
+    const linked = await ok("update_personal_item", { ...created, loan });
+    const adjusted = await ok("add_personal_loan_event", {
+      ...linked,
+      date: "2020-02-01",
+      mode: "reduce",
+      amount: 550,
+    });
+    const edited = await ok("update_personal_item", { ...adjusted, loan: { rate: 0.05 } });
+    expect(rows[0].payload.loan?.events).toHaveLength(1);
+    await ok("update_personal_item", { ...edited, loan: null });
+    expect(rows[0].payload.loan).toBeNull();
+    expect(rows[0].payload.asset).toMatchObject(asset);
+  });
+
+  it("omits vehicles and their financing while retaining other goods and standalone debt in history", async () => {
+    await ok("create_personal_item", { name, asset, loan });
+    await ok("create_personal_item", { name: "Car", asset: { ...asset, type: "car" } });
+    await ok("create_personal_item", { name: "Watch", asset: { ...asset, type: "other" } });
+    await ok("create_personal_item", { name: "Loan", loan });
+    const filtered = await getPersonalOverview("user-a", true);
+    expect(filtered.summary).toMatchObject({ count: 2, net: 10000 });
+    expect(filtered.history[0].close).toBe(4000);
+    expect((await getPersonalOverview("user-a")).history[0].close).toBe(18000);
+  });
+
+  it("rejects malformed or incomplete records without writing anything", async () => {
+    for (const input of [
+      { name },
+      { name, asset: { ...asset, method: "tiered" } },
+      { name, asset: { ...asset, method: "linear" } },
+      { name, loan: { ...loan, rate: 8 } },
+      { name, loan, asset, userId: "someone-else" },
+    ]) {
+      expect((await callTool("create_personal_item", input)).isError).toBe(true);
+    }
+    expect(rows).toHaveLength(0);
   });
 });
