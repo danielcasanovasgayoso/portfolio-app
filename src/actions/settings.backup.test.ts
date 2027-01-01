@@ -18,6 +18,7 @@ function resetTables() {
     transaction: [],
     cashMovement: [],
     property: [],
+    personalItem: [],
     propertyOwner: [],
     propertyValuation: [],
     mortgage: [],
@@ -86,6 +87,18 @@ function client(userId?: string) {
   });
 
   return {
+    personalItem: {
+      ...simpleModel("personalItem"),
+      createMany: async ({ data }: { data: Row[] }) => {
+        let count = 0;
+        for (const row of data) {
+          if (mine("personalItem").some((x) => x.id === row.id)) continue;
+          insert("personalItem", row);
+          count++;
+        }
+        return { count };
+      },
+    },
     asset: simpleModel("asset"),
     cashMovement: simpleModel("cashMovement"),
     transaction: {
@@ -149,6 +162,17 @@ const d = (s: string) => new Date(`${s}T00:00:00.000Z`);
 /** A user with something in every domain, including optional fields. */
 function seedUserA() {
   const userId = "user-a";
+  insert("personalItem", {
+    userId, id: "c04e7751-40c3-4679-8ee8-c7275c9049eb",
+    payload: {
+      name: "Car",
+      asset: { type: "car", price: 25000, purchase: "2020-01-01", registered: "2019-01-01",
+        method: "tiered", rates: [0.2, 0.1], floor: 1000, annualLoss: 0,
+        valuations: [{ date: "2021-01-01", value: 19000 }] },
+      loan: { principal: 15000, months: 60, start: "2020-01-01", first: "2020-02-01",
+        balloon: 2000, rate: 0.04, fee: 100, events: [{ date: "2022-01-01", amount: 1000, mode: "shorten" }] },
+    },
+  });
   const fund = insert("asset", {
     userId,
     isin: "IE00TEST0002",
@@ -266,6 +290,7 @@ describe("backup export → import round trip", () => {
         transactionsImported: 5,
         cashMovementsImported: 2,
         propertiesImported: 2,
+        personalImported: 1,
         assetsSkipped: 0,
         transactionsSkipped: 0,
         cashMovementsSkipped: 0,
@@ -275,6 +300,16 @@ describe("backup export → import round trip", () => {
 
     const restored = await exportAs("user-b");
     expect(canonical(restored)).toEqual(canonical(original));
+  });
+
+  it("accepts backups predating personal items", async () => {
+    const original = await exportAs("user-a");
+    delete original.personalItems;
+    state.currentUser = "user-b";
+    expect(await importPortfolioData(JSON.stringify(original))).toMatchObject({
+      success: true, data: { personalImported: 0, propertiesImported: 2 },
+    });
+    expect((await exportAs("user-b")).personalItems).toEqual([]);
   });
 
   it("keeps Gmail message ids so a later Gmail import does not duplicate", async () => {
@@ -303,6 +338,7 @@ describe("backup export → import round trip", () => {
         transactionsSkipped: 5,
         cashMovementsSkipped: 2,
         propertiesSkipped: 2,
+        personalSkipped: 1,
       },
     });
     const restored = await exportAs("user-b");

@@ -4,7 +4,7 @@
 
 # Portfolio Tracker
 
-A personal net-worth tracker built with Next.js, organized in **three isolated data domains** — Wallet (cash), Investments (funds, ETFs, stocks, pension plans) and Real Estate — aggregated read-only on a single summary page. Real-time pricing, mortgage amortization and automated email import.
+A personal net-worth tracker built with Next.js, organized in **four isolated data domains** — Wallet (cash), Investments (funds, ETFs, stocks, pension plans), Real Estate and Other assets and loans — aggregated read-only on a single summary page. Real-time pricing, mortgage amortization and automated email import.
 
 </div>
 
@@ -20,7 +20,7 @@ A personal net-worth tracker built with Next.js, organized in **three isolated d
 
 ## Features
 
-- **Summary** — Total net worth aggregated read-only across the three domains, with a combined evolution chart and per-domain breakdown. Choose which domains count towards the total (stored per device)
+- **Summary** — Total net worth aggregated read-only across the four domains, with a combined evolution chart and per-domain breakdown. Choose which domains count towards the total (stored per device)
 - **Wallet** — Cash deposits and withdrawals as a standalone domain: available balance, balance evolution and movement history. Movements dated in the future are listed as scheduled and count from their date
 - **Investments** — Holdings grouped by asset class (Funds, ETFs, Stocks, Pension Plans), per-asset gain/loss and weight, FIFO cost basis that follows fund transfers (traspasos). The app opens here
 - **Performance** — Money-weighted (XIRR) and time-weighted (TWR) returns and period profit for YTD, 1Y and all time, compared against a benchmark (MSCI World by default, or one of your own funds). A period without benchmark prices shows none
@@ -28,6 +28,7 @@ A personal net-worth tracker built with Next.js, organized in **three isolated d
 - **Asset detail view** — Market value, shares, cost basis, asset-class reclassification, and interactive price history chart
 - **Transaction management** — Full CRUD with filtering by type (Buy, Sell, Transfer In/Out, Dividend, Fee), asset, and date range
 - **Real estate** — Properties with manual valuations, ownership splits and French-system mortgage amortization (incl. partial repayments)
+- **Other assets and debts** — Vehicles and other goods with dated appraisals, depreciation and optional financing. Loans can also stand alone.
 - **Prices** — EODHD API with a shared cache: the per-user cache duration applies during market hours, a longer one outside them. Manual refresh streams progress; a daily cron refreshes every holding
 - **Gmail import** — Parse MyInvestor transaction emails over a read-only Gmail OAuth connection, review them, then import
 - **MCP server** — Ask Claude about your portfolio and let it record movements and transactions ([setup](#mcp-server))
@@ -126,25 +127,36 @@ npx tsx scripts/backfill-prices-yahoo.ts --execute     # Write prices (--overwri
 
 ## Architecture
 
-Three isolated data domains that never share entities or reference each other; the summary page is the only cross-domain surface, and it is read-only.
+Four isolated data domains expose summaries for read-only aggregation. The Assets tab groups Real Estate and Other in the UI. Each retains independent routes, data and net-worth filters.
 
 ```
 src/
 ├── actions/        # Server Actions per domain (wallet, transactions, real-estate, settings, ...)
 ├── app/            # App Router pages and layouts
 │   ├── (auth)/     # /login and /oauth/consent (public)
-│   ├── (main)/     # Tabs: /summary, /wallet, /investments, /real-estate, /settings (/ redirects to /investments)
+│   ├── (main)/     # Tabs: /summary, /wallet, /investments, /real-estate or /personal, /settings (/ redirects to /investments)
 │   ├── api/        # Gmail OAuth, price cron, price refresh stream, MCP
 │   └── auth/       # Supabase Auth callback
 ├── components/     # React components (shadcn/ui based), grouped per domain
 ├── i18n/           # next-intl config + message files (en/es)
 ├── lib/            # Shared utilities (auth, DB client, crypto, CSP, rate limiting, validators, MCP)
-├── services/       # Domain logic (wallet, holdings, tax lots, prices, performance, real estate, dashboard)
+├── services/       # Domain logic (wallet, holdings, tax lots, prices, performance, real estate, personal assets, dashboard)
 ├── middleware.ts   # Session refresh, auth redirects, per-request CSP nonce
 └── types/          # Shared TypeScript types
 ```
 
 **Data flow:** Client → Server Action → Service → Prisma → PostgreSQL. Server Actions return `ActionResult<T>` (success/error union) and call `revalidatePath()` on mutations. Queries on user-owned tables go through `scopedDb` (`src/lib/scoped-db.ts`), which injects the user's id into every filter and create, and rejects by-unique operations that it cannot scope.
+
+### Other assets and loans
+
+Open Assets → Other (`/personal`). Real Estate remains the default at `/real-estate`. The app remembers the last section on this device. Both sections survive the Wallet and Investments reset.
+
+Each `PersonalItem` stores a validated set of inputs and events, with a revision check to prevent overwriting concurrent edits. A backup includes stable per-user item IDs. Restore skips IDs already present and accepts older backups without personal items.
+
+- The purchase price is the starting valuation. Dated appraisals reset the basis going forward. Annual depreciation can be manual, linear in EUR, constant percentage or age-based tiers. Tiers start at registration (purchase if omitted) and the last rate repeats. Estimates use fractional years and a residual floor. Editing the original assumptions recalculates the history.
+- A fixed-rate loan starts on disbursement and assumes monthly payments on the due date. The first due date anchors the schedule. Each payment includes a full month of interest. An optional balloon is **additional** to the final installment. An upfront fee is informational. Cash flows are recorded separately in Wallet.
+- An extra repayment can shorten the term or lower payments. A balance correction replaces the closing principal on its date. One adjustment and one appraisal are allowed per date per item. Net worth subtracts each loan once, even if equity is negative.
+- MCP exposes `list_personal_items`, `add_personal_valuation` and the `personal` filter on `get_net_worth`.
 
 ## MCP server
 

@@ -29,6 +29,7 @@ export const USER_SCOPED_MODELS = new Set<string>([
   "ImportBatch",
   "Settings",
   "Property",
+  "PersonalItem",
   "PropertyOwner",
   "PropertyValuation",
   "Mortgage",

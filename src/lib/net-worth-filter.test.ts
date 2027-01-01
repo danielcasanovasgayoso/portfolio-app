@@ -32,7 +32,7 @@ describe("parseNetWorthDomains", () => {
 });
 
 describe("sumNetWorth", () => {
-  const values = { wallet: 100.1, investments: 200.2, realEstate: 300.3 };
+  const values = { wallet: 100.1, investments: 200.2, realEstate: 300.3, personal: -100 };
 
   it("sums only the enabled domains", () => {
     expect(sumNetWorth(values, ["investments", "realEstate"])).toBe(500.5);
@@ -40,12 +40,13 @@ describe("sumNetWorth", () => {
   });
 
   it("rounds to cents", () => {
-    expect(sumNetWorth(values, [...NET_WORTH_DOMAINS])).toBe(600.6);
+    expect(sumNetWorth(values, [...NET_WORTH_DOMAINS])).toBe(500.6);
   });
 });
 
 describe("mergeNetWorthHistory", () => {
   const histories = {
+    personal: [{ date: "2026-01-01", close: -100 }],
     wallet: [
       { date: "2026-01-01", close: 10 },
       { date: "2026-01-03", close: 30 },

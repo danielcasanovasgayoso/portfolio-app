@@ -38,6 +38,8 @@ export function ImportData() {
           cashMovementsSkipped,
           propertiesImported,
           propertiesSkipped,
+          personalImported,
+          personalSkipped,
         } = response.data;
         toast.success(
           t("importSuccess", {
@@ -49,8 +51,10 @@ export function ImportData() {
             transactionsSkipped,
             cashSkipped: cashMovementsSkipped,
             propertiesSkipped,
+            personalImported,
+            personalSkipped,
           }),
-          // A summary with eight figures takes longer to read.
+          // A summary with several figures takes longer to read.
           { duration: 12000 }
         );
       } else {

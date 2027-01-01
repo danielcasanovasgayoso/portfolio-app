@@ -40,6 +40,7 @@ vi.mock("@/actions/wallet", async () => {
   };
 });
 
+import { getDashboardData } from "@/services/dashboard.service";
 import { POST } from "@/app/api/mcp/route";
 import { authenticateMcpRequest } from "@/lib/mcp/auth";
 import { consumeRateLimit, enforceRateLimit, RateLimitError } from "@/lib/rate-limit";
@@ -152,6 +153,8 @@ describe("/api/mcp tools", () => {
         "get_performance",
         "refresh_prices",
         "list_properties",
+        "list_personal_items",
+        "add_personal_valuation",
         "add_property_valuation",
         "fetch_gmail_import",
         "confirm_gmail_import",
@@ -161,6 +164,26 @@ describe("/api/mcp tools", () => {
     expect(readOnly.has("get_wallet")).toBe(true);
     expect(readOnly.has("add_transaction")).toBe(false);
     expect(readOnly.has("delete_transaction")).toBe(false);
+  });
+
+  it("filters personal debt separately from real estate and counts it once", async () => {
+    vi.mocked(getDashboardData).mockResolvedValue({
+      netWorth: 150, isEmpty: false,
+      wallet: { balance: 0, movementsCount: 0 },
+      investments: { marketValue: 0, gainLoss: 0, gainLossPercent: 0, holdingsCount: 0 },
+      realEstate: { userEquity: 200, userGain: 0, userGainPercent: 0, propertiesCount: 1 },
+      personal: { value: 100, debt: 150, net: -50, count: 1 },
+      histories: {
+        wallet: [], investments: [], realEstate: [{ date: "2020-01-01", close: 200 }],
+        personal: [{ date: "2020-01-01", close: -50 }],
+      },
+    });
+    const filtered = await callTool("get_net_worth", { domains: ["personal", "personal"], history: "daily" });
+    expect(JSON.parse(filtered.text)).toMatchObject({
+      netWorth: -50, history: [{ date: "2020-01-01", value: -50 }],
+    });
+    const all = await callTool("get_net_worth");
+    expect(JSON.parse(all.text).netWorth).toBe(150);
   });
 
   it("reads data for the authenticated user", async () => {
