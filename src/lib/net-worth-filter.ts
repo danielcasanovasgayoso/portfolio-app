@@ -10,20 +10,39 @@ export type NetWorthDomain = (typeof NET_WORTH_DOMAINS)[number];
 
 export const NET_WORTH_DOMAINS_COOKIE = "net-worth-domains";
 
-/**
- * Parses the cookie value (comma-separated domain ids) into the enabled
- * domains. A missing, empty or fully invalid value falls back to all domains,
- * so the total is never silently empty.
- */
+// v2 stores opt-outs so an unseen domain is included automatically.
+// Legacy cookies only listed enabled ids. They cannot distinguish an old
+// three-domain install from an explicit opt-out of Other after its launch.
+const EXCLUSIONS = "v2:";
+const ORIGINAL_DOMAINS = new Set<NetWorthDomain>(["wallet", "investments", "realEstate"]);
+
 export function parseNetWorthDomains(value: string | undefined): NetWorthDomain[] {
   if (!value) return [...NET_WORTH_DOMAINS];
-  const requested = new Set(value.split(","));
-  const enabled = NET_WORTH_DOMAINS.filter((d) => requested.has(d));
-  return enabled.length > 0 ? enabled : [...NET_WORTH_DOMAINS];
+  const exclusions = value.startsWith(EXCLUSIONS);
+  const ids = new Set((exclusions ? value.slice(EXCLUSIONS.length) : value).split(","));
+  if (!NET_WORTH_DOMAINS.some((id) => ids.has(id))) return [...NET_WORTH_DOMAINS];
+  const enabled = NET_WORTH_DOMAINS.filter((id) =>
+    exclusions ? !ids.has(id) : ids.has(id) || !ORIGINAL_DOMAINS.has(id)
+  );
+  return enabled.length ? enabled : [...NET_WORTH_DOMAINS];
 }
 
 export function serializeNetWorthDomains(domains: readonly NetWorthDomain[]): string {
-  return NET_WORTH_DOMAINS.filter((d) => domains.includes(d)).join(",");
+  return EXCLUSIONS + NET_WORTH_DOMAINS.filter((d) => !domains.includes(d)).join(",");
+}
+
+/** Change only the selected chip, retaining preferences for empty domains. */
+export function toggleNetWorthDomain(
+  selected: NetWorthDomain[],
+  enabled: NetWorthDomain[],
+  id: NetWorthDomain
+): NetWorthDomain[] {
+  if (enabled.length === 1 && enabled.includes(id)) return selected;
+  // Include the effective selection when the stored selection was entirely empty.
+  const current = new Set([...selected, ...enabled]);
+  if (current.has(id)) current.delete(id);
+  else current.add(id);
+  return NET_WORTH_DOMAINS.filter((d) => current.has(d));
 }
 
 /** Sum of the enabled domains' current values, rounded to cents. */

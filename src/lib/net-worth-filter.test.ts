@@ -5,6 +5,7 @@ import {
   parseNetWorthDomains,
   serializeNetWorthDomains,
   sumNetWorth,
+  toggleNetWorthDomain,
 } from "./net-worth-filter";
 
 describe("parseNetWorthDomains", () => {
@@ -17,6 +18,7 @@ describe("parseNetWorthDomains", () => {
     expect(parseNetWorthDomains("realEstate,bogus,wallet")).toEqual([
       "wallet",
       "realEstate",
+      "personal",
     ]);
   });
 
@@ -24,9 +26,23 @@ describe("parseNetWorthDomains", () => {
     expect(parseNetWorthDomains("bogus,,x")).toEqual([...NET_WORTH_DOMAINS]);
   });
 
+  it("upgrades old cookies without re-enabling excluded original domains", () => {
+    expect(parseNetWorthDomains("wallet,investments,realEstate")).toEqual([...NET_WORTH_DOMAINS]);
+    expect(parseNetWorthDomains("wallet")).toEqual(["wallet", "personal"]);
+    expect(parseNetWorthDomains("v2:wallet")).toEqual(["investments", "realEstate", "personal"]);
+    expect(parseNetWorthDomains("v2:")).toEqual([...NET_WORTH_DOMAINS]);
+  });
+
+  it("preserves explicit opt-outs, even when a domain is currently empty", () => {
+    const next = toggleNetWorthDomain(["wallet", "personal", "realEstate"], ["wallet", "realEstate"], "wallet");
+    expect(parseNetWorthDomains(serializeNetWorthDomains(next))).toEqual(["realEstate", "personal"]);
+    expect(toggleNetWorthDomain(next, ["realEstate"], "realEstate")).toBe(next);
+    expect(toggleNetWorthDomain(["wallet"], ["wallet", "personal"], "personal")).toEqual(["wallet"]);
+  });
+
   it("round-trips through serializeNetWorthDomains", () => {
     const value = serializeNetWorthDomains(["realEstate", "investments"]);
-    expect(value).toBe("investments,realEstate");
+    expect(value).toBe("v2:wallet,personal");
     expect(parseNetWorthDomains(value)).toEqual(["investments", "realEstate"]);
   });
 });

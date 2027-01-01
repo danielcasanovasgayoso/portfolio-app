@@ -20,7 +20,7 @@
     "signedInAs": "Sesión iniciada como {email}",
     "willBeAbleTo": "Podrá:",
     "permissionRead": "Ver tu cartera, inversiones, inmuebles, otros bienes, deudas y patrimonio",
-    "permissionWrite": "Añadir, modificar y eliminar movimientos, transacciones y valoraciones en tu nombre",
+    "permissionWrite": "Añadir, modificar y eliminar movimientos, transacciones, valoraciones, bienes personales y préstamos en tu nombre",
     "redirectNotice": "Después volverás a {host}. Puedes revocar el acceso cuando quieras en Ajustes.",
     "approve": "Permitir",
     "deny": "Denegar",

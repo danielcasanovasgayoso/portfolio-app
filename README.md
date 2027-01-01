@@ -20,7 +20,7 @@ A personal net-worth tracker built with Next.js, organized in **four isolated da
 
 ## Features
 
-- **Summary** — Total net worth aggregated read-only across the four domains, with a combined evolution chart and per-domain breakdown. Choose which domains count towards the total (stored per device)
+- **Summary** — Total net worth aggregated read-only across the four domains, with a combined evolution chart and per-domain breakdown. Choose which domains count towards the total (stored per device). New domains are included by default. Older cookies cannot distinguish a missing Other category from an explicit opt-out, so Other is included once on upgrade. Turning it off again saves that choice.
 - **Wallet** — Cash deposits and withdrawals as a standalone domain: available balance, balance evolution and movement history. Movements dated in the future are listed as scheduled and count from their date
 - **Investments** — Holdings grouped by asset class (Funds, ETFs, Stocks, Pension Plans), per-asset gain/loss and weight, FIFO cost basis that follows fund transfers (traspasos). The app opens here
 - **Performance** — Money-weighted (XIRR) and time-weighted (TWR) returns and period profit for YTD, 1Y and all time, compared against a benchmark (MSCI World by default, or one of your own funds). A period without benchmark prices shows none
@@ -156,14 +156,13 @@ Each `PersonalItem` stores a validated set of inputs and events, with a revision
 - The purchase price is the starting valuation. Dated appraisals reset the basis going forward. Annual depreciation can be manual, linear in EUR, constant percentage or age-based tiers. Tiers start at registration (purchase if omitted) and the last rate repeats. Estimates use fractional years and a residual floor. Editing the original assumptions recalculates the history.
 - A fixed-rate loan starts on disbursement and assumes monthly payments on the due date. The first due date anchors the schedule. Each payment includes a full month of interest. An optional balloon is **additional** to the final installment. An upfront fee is informational. Cash flows are recorded separately in Wallet.
 - An extra repayment can shorten the term or lower payments. A balance correction replaces the closing principal on its date. One adjustment and one appraisal are allowed per date per item. Net worth subtracts each loan once, even if equity is negative.
-- MCP exposes `list_personal_items`, `add_personal_valuation` and the `personal` filter on `get_net_worth`.
+- MCP 1.1.0 supports managing personal items and their loans. See the tools below.
 
 ## MCP server
 
 The app exposes a [Model Context Protocol](https://modelcontextprotocol.io) server at
 `/api/mcp` (Streamable HTTP). Once connected, Claude (or any MCP client) can answer
-questions about your net worth, holdings, performance, wallet and properties, and record
-movements, transactions, valuations and mortgage repayments for you.
+questions about your net worth, holdings, performance, cash, properties and other assets. You can also manage personal assets and loans, record movements, transactions, valuations and mortgage repayments.
 
 Every request is authenticated and runs as one user: the tools read and write only that
 user's data, through the same server actions and services as the app's own screens.
@@ -223,7 +222,7 @@ To try the server by hand: `npx @modelcontextprotocol/inspector`, transport
 ### Tools
 
 Amounts are in EUR, dates `YYYY-MM-DD`, rates and percentages are fractions (`0.05` = 5%).
-Asset arguments accept an id, ISIN, ticker or a unique part of the name.
+Investment assets accept an id, ISIN, ticker or a unique part of the name. Personal items use the UUID from `list_personal_items`.
 
 | Domain | Read | Write |
 |---|---|---|
@@ -231,10 +230,36 @@ Asset arguments accept an id, ISIN, ticker or a unique part of the name.
 | Wallet | `get_wallet` | `add_cash_movement`, `update_cash_movement`, `delete_cash_movement` |
 | Investments | `list_holdings`, `list_assets`, `get_asset`, `list_transactions`, `get_performance`, `get_price_history` | `add_transaction`, `update_transaction`, `delete_transaction`, `set_asset_category`, `refresh_prices` |
 | Real estate | `list_properties`, `get_property` | `add_property_valuation`, `delete_property_valuation`, `add_partial_amortization`, `delete_partial_amortization` |
+| Personal assets and debts | `list_personal_items`, `get_personal_item`, `get_personal_loan_schedule` | `create_personal_item`, `update_personal_item`, `delete_personal_item`, `add_personal_valuation`, `delete_personal_valuation`, `add_personal_loan_event`, `delete_personal_loan_event` |
 | Gmail import | — | `fetch_gmail_import` (review), `confirm_gmail_import`, `cancel_gmail_import` |
 
 Read tools carry the `readOnlyHint` annotation and deletions `destructiveHint`, so clients
 can ask for confirmation before writes.
+
+### Personal items in MCP 1.1.0
+
+Refresh the client’s tool catalogue if it still shows the old list. `initialize` reports the server version. The server uses the same calculations as the app and does not read the dashboard cookie. `get_net_worth` includes all four domains unless `domains` selects a subset of `wallet`, `investments`, `realEstate` and `personal`. Set `excludeVehicles: true` to omit cars and motorcycles with their linked loans from both the total and its history, keeping other goods and standalone debt.
+
+For example, call `create_personal_item` with these arguments to record a financed motorcycle:
+
+```json
+{
+  "name": "Motorcycle",
+  "asset": {
+    "type": "motorcycle", "purchase": "2025-01-15", "price": 8000,
+    "method": "tiered", "rates": [0.15, 0.1], "floor": 1000
+  },
+  "loan": {
+    "principal": 5000, "rate": 0.055, "months": 36,
+    "start": "2025-01-15", "first": "2025-02-15", "balloon": 1000
+  }
+}
+```
+
+- Supply an asset, loan or both. Asset types are `car`, `motorcycle` and `other`. Registration defaults to purchase. Depreciation defaults to `manual`. Use `annualLoss` in EUR for `linear`, one annual fraction in `rates` for `percentage` or multiple for `tiered`. An optional `valuation` contains a date and value.
+- Read `get_personal_item` before editing. Depreciation is purchase price minus current value, independent of financing. The response includes the original terms, dated events and the next estimated installment. For the full schedule follow `nextOffset` until null (default 36 rows, maximum 120 per page).
+- For edits and deletions supply the current `id` and `revision`. Refresh the item if another client changed it. `update_personal_item` patches only supplied fields. To attach financing supply the loan terms. Sending `loan: null` removes the linked loan and its events. To record a payoff while retaining history, add a loan event with `mode: "balance"` and `amount: 0`.
+- Use `add_personal_valuation` with `date` and `value` (revision remains optional for legacy callers). Use `add_personal_loan_event` with `date`, `amount` and `mode` (`reduce`, `shorten` or `balance`). To remove either kind of entry use its delete tool with the date, id and revision. Deleting a whole item removes all its entries and financing. These operations do not change Wallet.
 
 ### How it works
 

@@ -43,7 +43,7 @@ export interface DashboardData {
   isEmpty: boolean;
 }
 
-export async function getDashboardData(userId: string): Promise<DashboardData> {
+export async function getDashboardData(userId: string, excludeVehicles = false): Promise<DashboardData> {
   const [
     wallet,
     investments,
@@ -59,7 +59,7 @@ export async function getDashboardData(userId: string): Promise<DashboardData> {
     getWalletBalanceHistory(userId),
     getPortfolioValueHistory(userId),
     getRealEstateEquityHistory(userId),
-    getPersonalOverview(userId),
+    getPersonalOverview(userId, excludeVehicles),
   ]);
 
   const netWorth =
