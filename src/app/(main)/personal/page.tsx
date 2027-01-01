@@ -57,24 +57,24 @@ export default async function PersonalPage() {
               <h2 className="mb-3 text-lg font-semibold">
                 {t(standalone ? "standalone" : "assets")}
               </h2>
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {group.map((x) => {
                   const Icon = icons[x.type];
                   return (
                     <Link
                       key={x.id}
                       href={"/personal/" + x.id}
-                      className="block rounded-xl bg-card shadow-ambient space-y-3 p-5 hover:bg-muted/50"
+                      className="block min-w-0 rounded-xl bg-card shadow-ambient space-y-3 p-5 hover:bg-muted/50"
                     >
                       <div className="flex items-center gap-3">
                         <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary-text">
                           <Icon className="size-5" />
                         </span>
                         <div className="flex-1 min-w-0">
-                          <h3 className="font-semibold truncate">{x.name}</h3>
+                          <h3 className="font-semibold wrap-anywhere">{x.name}</h3>
                           <span className="text-xs text-muted-foreground">{t(x.type)}</span>
                         </div>
-                        <ChevronRight className="size-5 text-muted-foreground" />
+                        <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
                       </div>
                       {!standalone && <Line label={t("value")}>{f(x.value)}</Line>}
                       {x.financed && !standalone && (
