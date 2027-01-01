@@ -16,21 +16,32 @@ export function Amounts({
 }) {
   const t = useTranslations("personal");
   const { formatCurrency: f } = useFormatters();
+  const total = f(standalone ? debt : net);
+  const stack = Math.max(f(value).length, f(debt).length) > 12;
   return (
-    <article className="dark bg-hero-gradient rounded-xl shadow-ambient p-5 sm:p-8 text-foreground">
+    <article className="@container dark bg-hero-gradient rounded-xl shadow-ambient p-4 sm:p-8 text-foreground">
       <span className="label-sm">{t(standalone ? "balance" : detail ? "net" : "total")}</span>
-      <p className="mt-2 text-3xl font-bold tracking-tight min-[360px]:text-4xl sm:text-5xl sensitive-amount break-words">
-        {f(standalone ? debt : net)}
+      <p
+        className="mt-2 font-bold leading-tight tracking-tight sensitive-amount wrap-anywhere"
+        style={{ fontSize: `clamp(1.125rem, ${155 / Math.max(12, total.length)}cqi, 2.75rem)` }}
+      >
+        {total}
       </p>
       {!standalone && (
-        <div className="grid grid-cols-2 divide-x divide-border mt-5">
-          <div className="pr-3">
+        <div
+          className={`mt-5 grid gap-y-3 divide-border ${stack ? "divide-y @min-[28rem]:grid-cols-2 @min-[28rem]:divide-x @min-[28rem]:divide-y-0" : "grid-cols-2 divide-x"}`}
+        >
+          <div className="pr-2">
             <span className="label-sm">{t(detail ? "value" : "assets")}</span>
-            <p className="mt-1 font-semibold sensitive-amount break-words">{f(value)}</p>
+            <p className="mt-1 text-sm @min-[18rem]:text-base font-semibold sensitive-amount wrap-anywhere">
+              {f(value)}
+            </p>
           </div>
-          <div className="pl-3">
+          <div className={stack ? "pt-3 @min-[28rem]:pt-0 @min-[28rem]:pl-3" : "pl-2"}>
             <span className="label-sm">{t(detail ? "balance" : "debt")}</span>
-            <p className="mt-1 font-semibold sensitive-amount break-words">{f(debt)}</p>
+            <p className="mt-1 text-sm @min-[18rem]:text-base font-semibold sensitive-amount wrap-anywhere">
+              {f(debt)}
+            </p>
           </div>
         </div>
       )}
@@ -56,7 +67,7 @@ export function Line({
       <span>{label}</span>
       <span
         className={
-          "sensitive-amount font-semibold tabular-nums " +
+          "sensitive-amount font-semibold tabular-nums min-w-0 wrap-anywhere " +
           (strong ? "text-base text-primary-text" : "text-foreground")
         }
       >
